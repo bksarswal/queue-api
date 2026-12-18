@@ -42,7 +42,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
     vi.restoreAllMocks();
   });
 
-  it('POST /api/v1/auth/register creates Business, Branch, owner User, seeds 3 Hair Salon services, sets cookies, and returns 201', async () => {
+  it('POST /api/v1/auth/signup creates Business, Branch, owner User, seeds 3 Hair Salon services, sets cookies, and returns 201', async () => {
     const businessId = new Types.ObjectId();
     const branchId = new Types.ObjectId();
     const userId = new Types.ObjectId();
@@ -74,7 +74,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
     vi.spyOn(RefreshTokenModel, 'create').mockResolvedValue([] as never);
 
     const response = await request(app)
-      .post('/api/v1/auth/register')
+      .post('/api/v1/auth/signup')
       .set('Origin', env.CLIENT_URL)
       .send({
         businessName: 'Glow Salon',
@@ -93,14 +93,14 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
     expect(cookies.some((c) => c.startsWith(`${REFRESH_TOKEN_COOKIE}=`))).toBe(true);
   });
 
-  it('POST /api/v1/auth/register returns 409 CONFLICT if email already exists', async () => {
+  it('POST /api/v1/auth/signup returns 409 CONFLICT if email already exists', async () => {
     vi.spyOn(UserModel, 'findOne').mockResolvedValue({
       _id: new Types.ObjectId(),
       email: 'ravi@glow.com',
     } as never);
 
     const response = await request(app)
-      .post('/api/v1/auth/register')
+      .post('/api/v1/auth/signup')
       .set('Origin', env.CLIENT_URL)
       .send({
         businessName: 'Glow Salon',

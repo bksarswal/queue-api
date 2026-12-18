@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const registerSchema = z.object({
+export const signupSchema = z.object({
   businessName: z.string().trim().min(2).max(100),
   branchName: z.string().trim().min(2).max(100),
   branchAddress: z.string().trim().max(250).optional(),
@@ -14,5 +14,5 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-export type RegisterInput = z.infer<typeof registerSchema>;
+export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

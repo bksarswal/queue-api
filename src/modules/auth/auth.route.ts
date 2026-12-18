@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { env } from '../../config/env.js';
-import { AuthController } from './auth.controller.js';
+import * as AuthController from './auth.controller.js';
 import { verifyOrigin } from './csrf.middleware.js';
 
 const router = Router();
@@ -17,7 +17,7 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-const registerLimiter = rateLimit({
+const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 3,
   skip: () => isTest,
@@ -25,7 +25,7 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-router.post('/register', verifyOrigin, registerLimiter, AuthController.register);
+router.post('/signup', verifyOrigin, signupLimiter, AuthController.signup);
 router.post('/login', verifyOrigin, loginLimiter, AuthController.login);
 router.post('/refresh', verifyOrigin, AuthController.refresh);
 router.post('/logout', verifyOrigin, AuthController.logout);

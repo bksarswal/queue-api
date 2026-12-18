@@ -6,6 +6,7 @@ import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { BranchModel } from '../src/modules/branch/branch.model.js';
 import { StaffModel } from '../src/modules/staff/staff.model.js';
+import * as StaffService from '../src/modules/staff/staff.service.js';
 import { ACCESS_TOKEN_COOKIE } from '../src/utils/cookies.js';
 
 function signAccessJwt(payload: {
@@ -250,6 +251,7 @@ describe('Staff Endpoints (/api/v1)', () => {
       save: saveMock,
     };
     vi.spyOn(StaffModel, 'findOne').mockResolvedValue(staffDoc as never);
+    const updateSpy = vi.spyOn(StaffService, 'update');
 
     const response = await request(app)
       .patch('/api/v1/staff/s1')
@@ -258,6 +260,12 @@ describe('Staff Endpoints (/api/v1)', () => {
       .send({ name: 'Neha', tenant_id: 'other-tenant', branch_id: 'other-branch' });
 
     expect(response.status).toBe(200);
+    expect(updateSpy).toHaveBeenCalledWith(
+      tenantId,
+      's1',
+      expect.objectContaining({ userId: 'u1', tenant_id: tenantId, role: 'owner' }),
+      { name: 'Neha' },
+    );
     expect(staffDoc.name).toBe('Neha');
     expect(staffDoc.tenant_id).toBe(tenantId);
     expect(staffDoc.branch_id).toBe(branchId);

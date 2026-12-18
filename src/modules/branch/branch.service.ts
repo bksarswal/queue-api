@@ -1,4 +1,5 @@
 import type { ClientSession, Types } from 'mongoose';
+import { scopeToTenant } from '../auth/tenant.middleware.js';
 import { BranchModel, type BranchDocument } from './branch.model.js';
 
 export interface CreateBranchInput {
@@ -19,4 +20,14 @@ export const create = async (
     session ? { session } : undefined,
   );
   return branch!;
+};
+
+/**
+ * Finds a Branch by ID scoped to a tenant.
+ */
+export const findByIdAndTenant = async (
+  branchId: string,
+  tenantId: string,
+): Promise<BranchDocument | null> => {
+  return BranchModel.findOne(scopeToTenant(tenantId, { _id: branchId }));
 };

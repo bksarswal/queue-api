@@ -235,6 +235,34 @@ describe('Staff Endpoints (/api/v1)', () => {
     expect(inactiveRes.body.code).toBe('FORBIDDEN');
   });
 
+  it('PATCH /api/v1/staff/:staffId as owner with branch_id or tenant_id in body does not change them', async () => {
+    const tenantId = new Types.ObjectId().toString();
+    const branchId = new Types.ObjectId().toString();
+    const token = signAccessJwt({ userId: 'u1', tenant_id: tenantId, role: 'owner' });
+    const saveMock = vi.fn().mockResolvedValue(undefined);
+    const staffDoc = {
+      _id: 's1',
+      tenant_id: tenantId,
+      branch_id: branchId,
+      name: 'Old Name',
+      role: 'staff',
+      status: 'available',
+      save: saveMock,
+    };
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue(staffDoc as never);
+
+    const response = await request(app)
+      .patch('/api/v1/staff/s1')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`)
+      .send({ name: 'Neha', tenant_id: 'other-tenant', branch_id: 'other-branch' });
+
+    expect(response.status).toBe(200);
+    expect(staffDoc.name).toBe('Neha');
+    expect(staffDoc.tenant_id).toBe(tenantId);
+    expect(staffDoc.branch_id).toBe(branchId);
+  });
+
   it('PATCH /api/v1/staff/:staffId with cross-tenant staffId returns 404 NOT_FOUND', async () => {
     const token = signAccessJwt({ userId: 'u1', tenant_id: 'tenant-a', role: 'owner' });
     vi.spyOn(StaffModel, 'findOne').mockResolvedValue(null);

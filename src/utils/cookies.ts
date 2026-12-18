@@ -7,7 +7,7 @@ export const REFRESH_TOKEN_COOKIE = 'refresh_token';
 /**
  * Parses a raw `Cookie` header string into a key-value map.
  */
-export function parseCookies(cookieHeader?: string): Record<string, string> {
+export const parseCookies = (cookieHeader?: string): Record<string, string> => {
   if (!cookieHeader) {
     return {};
   }
@@ -31,7 +31,10 @@ export function parseCookies(cookieHeader?: string): Record<string, string> {
   return cookies;
 }
 
-function buildCookieOptions(maxAgeMs?: number, isProduction = env.NODE_ENV === 'production'): CookieOptions {
+const buildCookieOptions = (
+  maxAgeMs?: number,
+  isProduction = env.NODE_ENV === 'production',
+): CookieOptions => {
   const options: CookieOptions = {
     httpOnly: true,
     sameSite: 'strict',
@@ -49,12 +52,12 @@ function buildCookieOptions(maxAgeMs?: number, isProduction = env.NODE_ENV === '
 /**
  * Sets `access_token` and `refresh_token` as `httpOnly`, `SameSite=Strict` cookies.
  */
-export function setAuthCookies(
+export const setAuthCookies = (
   res: Response,
   accessToken: string,
   refreshToken: string,
   isProduction = env.NODE_ENV === 'production',
-): void {
+): void => {
   res.cookie(
     ACCESS_TOKEN_COOKIE,
     accessToken,
@@ -70,7 +73,7 @@ export function setAuthCookies(
 /**
  * Clears `access_token` and `refresh_token` cookies.
  */
-export function clearAuthCookies(res: Response): void {
+export const clearAuthCookies = (res: Response): void => {
   res.clearCookie(ACCESS_TOKEN_COOKIE, buildCookieOptions());
   res.clearCookie(REFRESH_TOKEN_COOKIE, buildCookieOptions());
 }

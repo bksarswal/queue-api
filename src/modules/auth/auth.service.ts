@@ -5,12 +5,12 @@ import mongoose from 'mongoose';
 import { env } from '../../config/env.js';
 import { HAIR_SALON_DEFAULT_SERVICES } from '../../config/templates/hair-salon.js';
 import { TryError } from '../../utils/error.js';
-import { BranchService } from '../branch/branch.service.js';
-import { BusinessService } from '../business/business.service.js';
-import { ServiceService } from '../service/service.service.js';
+import * as BranchService from '../branch/branch.service.js';
+import * as BusinessService from '../business/business.service.js';
+import * as ServiceService from '../service/service.service.js';
 import { RefreshTokenModel, UserModel } from './auth.model.js';
 import type { UserRole } from './auth.types.js';
-import type { LoginInput, RegisterInput } from './auth.validation.js';
+import type { LoginInput, SignupInput } from './auth.validation.js';
 
 interface AuthTokens {
   accessToken: string;
@@ -23,26 +23,25 @@ interface RefreshJwtPayload {
   role?: unknown;
 }
 
-function hashToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
+const hashToken = (token: string): string =>
+  crypto.createHash('sha256').update(token).digest('hex');
 
-function signAccessToken(payload: {
+const signAccessToken = (payload: {
   userId: string;
   tenant_id: string;
   role: UserRole;
-}): string {
+}): string => {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
     algorithm: 'HS256',
     expiresIn: env.JWT_ACCESS_EXPIRES_IN as jwt.SignOptions['expiresIn'],
   });
 }
 
-function signRefreshToken(payload: {
+const signRefreshToken = (payload: {
   userId: string;
   tenant_id: string;
   role: UserRole;
-}): string {
+}): string => {
   return jwt.sign(
     { ...payload, jti: crypto.randomUUID() },
     env.JWT_REFRESH_SECRET,
@@ -53,12 +52,11 @@ function signRefreshToken(payload: {
   );
 }
 
-export const AuthService = {
-  /**
-   * Registers a new Business, Branch, owner User, and seeds 3 Hair Salon services
-   * inside a single MongoDB transaction.
-   */
-  async register(input: RegisterInput) {
+/**
+ * Registers a new Business, Branch, owner User, and seeds 3 Hair Salon services
+ * inside a single MongoDB transaction.
+ */
+export const signup = async (input: SignupInput) => {
     const existing = await UserModel.findOne({ email: input.email });
     if (existing) {
       throw TryError('Email is already registered', 409, 'CONFLICT');
@@ -159,12 +157,12 @@ export const AuthService = {
     } finally {
       await session.endSession();
     }
-  },
+};
 
-  /**
-   * Authenticates an existing user and issues access + refresh tokens.
-   */
-  async login(input: LoginInput) {
+/**
+ * Authenticates an existing user and issues access + refresh tokens.
+ */
+export const login = async (input: LoginInput) => {
     const user = await UserModel.findOne({ email: input.email });
     if (!user) {
       throw TryError('Invalid email or password', 401, 'UNAUTHORIZED');
@@ -202,12 +200,12 @@ export const AuthService = {
       },
       tokens: { accessToken, refreshToken } satisfies AuthTokens,
     };
-  },
+};
 
-  /**
-   * Rotates a valid refresh token. Reuse of a revoked token revokes all tokens for that user.
-   */
-  async refresh(refreshToken?: string): Promise<AuthTokens> {
+/**
+ * Rotates a valid refresh token. Reuse of a revoked token revokes all tokens for that user.
+ */
+export const refresh = async (refreshToken?: string): Promise<AuthTokens> => {
     if (!refreshToken) {
       throw TryError('Refresh token required', 401, 'UNAUTHORIZED');
     }
@@ -266,12 +264,12 @@ export const AuthService = {
     ]);
 
     return { accessToken: newAccessToken, refreshToken: newRefreshToken };
-  },
+};
 
-  /**
-   * Revokes the provided refresh token if present.
-   */
-  async logout(refreshToken?: string): Promise<void> {
+/**
+ * Revokes the provided refresh token if present.
+ */
+export const logout = async (refreshToken?: string): Promise<void> => {
     if (!refreshToken) {
       return;
     }
@@ -280,5 +278,4 @@ export const AuthService = {
       { tokenHash: hashToken(refreshToken), revokedAt: { $exists: false } },
       { $set: { revokedAt: new Date() } },
     );
-  },
 };

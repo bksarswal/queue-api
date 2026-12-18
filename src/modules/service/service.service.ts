@@ -9,14 +9,12 @@ export interface CreateServiceInput {
   price: number;
 }
 
-export const ServiceService = {
-  /**
-   * Bulk-creates services for a branch (used for template seeding).
-   */
-  async createMany(
-    inputs: CreateServiceInput[],
-    session?: ClientSession,
-  ): Promise<ServiceDocument[]> {
-    return ServiceModel.create(inputs, session ? { session } : undefined);
-  },
+/**
+ * Bulk-creates services for a branch (used for template seeding).
+ */
+export const createMany = async (
+  inputs: CreateServiceInput[],
+  session?: ClientSession,
+): Promise<ServiceDocument[]> => {
+  return ServiceModel.create(inputs, session ? { session } : undefined);
 };

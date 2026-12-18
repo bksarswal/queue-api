@@ -31,3 +31,12 @@ export const findByIdAndTenant = async (
 ): Promise<BranchDocument | null> => {
   return BranchModel.findOne(scopeToTenant(tenantId, { _id: branchId }));
 };
+
+/**
+ * Finds a Branch by ID (for public endpoints).
+ */
+export const findById = async (
+  branchId: string,
+): Promise<BranchDocument | null> => {
+  return BranchModel.findById(branchId);
+};

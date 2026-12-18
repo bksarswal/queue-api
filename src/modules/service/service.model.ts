@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Document, type Types } from 'mongoose';
+import type { ServiceStatus } from './service.interface.js';
 
 export interface ServiceDocument extends Document {
   _id: Types.ObjectId;
@@ -7,7 +8,7 @@ export interface ServiceDocument extends Document {
   name: string;
   duration_mins: number;
   price: number;
-  is_active: boolean;
+  status: ServiceStatus;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,12 +28,19 @@ const serviceSchema = new Schema<ServiceDocument>(
       index: true,
     },
     name: { type: String, required: true, trim: true },
-    duration_mins: { type: Number, required: true, min: 1 },
+    duration_mins: { type: Number, required: true, min: 5, max: 480 },
     price: { type: Number, required: true, min: 0 },
-    is_active: { type: Boolean, default: true, required: true },
+    status: {
+      type: String,
+      enum: ['active', 'inactive'],
+      default: 'active',
+      required: true,
+    },
   },
   { timestamps: true },
 );
+
+serviceSchema.index({ tenant_id: 1, branch_id: 1, createdAt: -1 });
 
 export const ServiceModel = mongoose.model<ServiceDocument>(
   'Service',

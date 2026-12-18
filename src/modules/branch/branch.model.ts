@@ -7,7 +7,7 @@ export interface BranchDocument extends Document {
   address?: string;
   open_time: string;
   close_time: string;
-  is_active: boolean;
+  status: 'active' | 'inactive';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,7 +24,12 @@ const branchSchema = new Schema<BranchDocument>(
     address: { type: String, trim: true },
     open_time: { type: String, default: '09:00', required: true },
     close_time: { type: String, default: '21:00', required: true },
-    is_active: { type: Boolean, default: true, required: true },
+    status: {
+      type: String,
+      enum: ['active', 'inactive'],
+      default: 'active',
+      required: true,
+    },
   },
   { timestamps: true },
 );

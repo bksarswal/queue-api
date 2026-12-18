@@ -141,7 +141,7 @@ throw TryError('Database is not connected', 503, 'SERVICE_UNAVAILABLE', healthDa
 - JWT: short-lived access token, refresh token stored in the database and rotated on use.
 - Passwords hashed with bcrypt. Never return the password.
 - Email verification and password reset tokens expire and are single-use.
-- RBAC middleware on every route. Roles: OWNER, MANAGER, WAITER, CASHIER, CHEF, ADMIN.
+- RBAC middleware on every route. Roles: customer, staff, owner, admin.
 - Rate limit auth endpoints. Audit-log sensitive actions (for example role changes and deletions).
 
 ## API Docs

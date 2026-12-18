@@ -1,7 +1,7 @@
 {
-  "name": "api-starter",
+  "name": "queue-api",
   "version": "0.1.0",
-  "description": "Production-ready Express.js, TypeScript & MongoDB API Starter",
+  "description": "QueueOS backend REST API (Express.js, TypeScript & MongoDB)",
   "type": "module",
   "engines": {
     "node": ">=20.0.0",

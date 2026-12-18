@@ -5,11 +5,11 @@ import { TryError } from '../../utils/error.js';
  * Attaches `req.tenantId` from the authenticated JWT (`req.user.tenant_id`).
  * Never trusts `tenant_id` from request body or route params.
  */
-export function requireTenant(
+export const requireTenant = (
   req: Request,
   _res: Response,
   next: NextFunction,
-): void {
+): void => {
   const tenantId = req.user?.tenant_id;
   if (!tenantId) {
     next(TryError('Tenant context missing', 401, 'UNAUTHORIZED'));
@@ -23,10 +23,10 @@ export function requireTenant(
 /**
  * Merges `tenant_id` into a Mongoose query filter so queries are always tenant-scoped.
  */
-export function scopeToTenant<T extends Record<string, unknown>>(
+export const scopeToTenant = <T extends Record<string, unknown>>(
   tenantId: string,
   filter: T = {} as T,
-): T & { tenant_id: string } {
+): T & { tenant_id: string } => {
   return {
     ...filter,
     tenant_id: tenantId,

@@ -4,7 +4,7 @@ import { TryError } from '../../utils/error.js';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PATCH', 'DELETE']);
 
-function normalizeOrigin(rawOrigin: string): string | null {
+const normalizeOrigin = (rawOrigin: string): string | null => {
   try {
     const trimmed = rawOrigin.trim().replace(/\/+$/, '');
     const parsed = new URL(trimmed);
@@ -17,11 +17,11 @@ function normalizeOrigin(rawOrigin: string): string | null {
 /**
  * Verifies the `Origin` header against `env.CLIENT_URL` on state-changing requests.
  */
-export function verifyOrigin(
+export const verifyOrigin = (
   req: Request,
   _res: Response,
   next: NextFunction,
-): void {
+): void => {
   if (!STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
     next();
     return;

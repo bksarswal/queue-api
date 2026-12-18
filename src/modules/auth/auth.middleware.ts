@@ -21,11 +21,11 @@ const VALID_ROLES: ReadonlySet<string> = new Set<UserRole>([
 /**
  * Verifies the `access_token` httpOnly cookie and attaches `req.user`.
  */
-export function authenticate(
+export const authenticate = (
   req: Request,
   _res: Response,
   next: NextFunction,
-): void {
+): void => {
   const cookies = parseCookies(req.headers.cookie);
   const token = cookies[ACCESS_TOKEN_COOKIE];
   if (!token) {
@@ -64,7 +64,7 @@ export function authenticate(
 /**
  * Enforces that `req.user.role` is one of the allowed QueueOS roles.
  */
-export function requireRole(...allowedRoles: UserRole[]) {
+export const requireRole = (...allowedRoles: UserRole[]) => {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       next(TryError('Authentication required', 401, 'UNAUTHORIZED'));

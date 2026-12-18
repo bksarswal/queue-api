@@ -203,6 +203,38 @@ describe('Staff Endpoints (/api/v1)', () => {
     expect(response.body.code).toBe('FORBIDDEN');
   });
 
+  it('PATCH /api/v1/staff/:staffId as staff editing own name or setting status to inactive returns 403 FORBIDDEN', async () => {
+    const tenantId = new Types.ObjectId().toString();
+    const userId = new Types.ObjectId().toString();
+    const token = signAccessJwt({ userId, tenant_id: tenantId, role: 'staff' });
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: 's1',
+      tenant_id: tenantId,
+      user_id: userId,
+      name: 'Asha',
+      status: 'available',
+      save: vi.fn(),
+    } as never);
+
+    const nameRes = await request(app)
+      .patch('/api/v1/staff/s1')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`)
+      .send({ name: 'New Name' });
+
+    expect(nameRes.status).toBe(403);
+    expect(nameRes.body.code).toBe('FORBIDDEN');
+
+    const inactiveRes = await request(app)
+      .patch('/api/v1/staff/s1')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`)
+      .send({ status: 'inactive' });
+
+    expect(inactiveRes.status).toBe(403);
+    expect(inactiveRes.body.code).toBe('FORBIDDEN');
+  });
+
   it('PATCH /api/v1/staff/:staffId with cross-tenant staffId returns 404 NOT_FOUND', async () => {
     const token = signAccessJwt({ userId: 'u1', tenant_id: 'tenant-a', role: 'owner' });
     vi.spyOn(StaffModel, 'findOne').mockResolvedValue(null);

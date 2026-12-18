@@ -1,6 +1,6 @@
-# Backend API Starter
+# QueueOS API
 
-Production-ready backend REST API starter template built with Node.js, Express 5, TypeScript, and MongoDB.
+Backend REST API for QueueOS built with Node.js, Express 5, TypeScript, and MongoDB.
 
 ---
 
@@ -16,8 +16,8 @@ Production-ready backend REST API starter template built with Node.js, Express 5
 
 ### 1. Clone & Install
 ```bash
-git clone <repo-url> my-project
-cd my-project/api
+git clone <repo-url> queue-api
+cd queue-api
 npm install
 ```
 

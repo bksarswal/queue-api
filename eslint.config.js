@@ -17,7 +17,8 @@ export default tseslint.config(
       },
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['tests/*.ts', '*.js', 'vitest.config.ts'],
+          allowDefaultProject: ['tests/*.ts', 'tests/fixtures/*.ts', '*.js', 'vitest.config.ts'],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
         },
         tsconfigRootDir: import.meta.dirname,
       },

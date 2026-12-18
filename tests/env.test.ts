@@ -27,7 +27,7 @@ describe('parseEnv', () => {
 
   it('throws an error listing missing required variables', () => {
     const invalidConfig = { ...validConfig };
-    delete (invalidConfig as Record<string, unknown>).MONGODB_URI;
+    delete (invalidConfig as Record<string, unknown>)['MONGODB_URI'];
 
     expect(() => parseEnv(invalidConfig)).toThrowError(
       /MONGODB_URI: Invalid input: expected string, received undefined/,

@@ -58,7 +58,7 @@ export function createProtectedTestApp(mockModel: MockModel) {
     requireTenant,
     async (req, res, next) => {
       const record = await mockModel.findOne(
-        scopeToTenant(req.tenantId!, { _id: req.params.id }),
+        scopeToTenant(req.tenantId!, { _id: req.params['id'] }),
       );
 
       if (!record) {

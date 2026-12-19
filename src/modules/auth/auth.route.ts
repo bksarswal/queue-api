@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { env } from '../../config/env.js';
+import { authenticate } from './auth.middleware.js';
 import * as AuthController from './auth.controller.js';
 import { verifyOrigin } from './csrf.middleware.js';
 
@@ -29,5 +30,6 @@ router.post('/signup', verifyOrigin, signupLimiter, AuthController.signup);
 router.post('/login', verifyOrigin, loginLimiter, AuthController.login);
 router.post('/refresh', verifyOrigin, AuthController.refresh);
 router.post('/logout', verifyOrigin, AuthController.logout);
+router.post('/change-password', verifyOrigin, authenticate, AuthController.changePassword);
 
 export default router;

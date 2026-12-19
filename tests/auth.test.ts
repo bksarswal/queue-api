@@ -317,4 +317,100 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
 
     expect(response.status).toBe(200);
   });
+
+  it('POST /api/v1/auth/change-password with wrong currentPassword returns 401 UNAUTHORIZED', async () => {
+    const userId = new Types.ObjectId();
+    const passwordHash = await bcrypt.hash('OldPassword123!', 10);
+    vi.spyOn(UserModel, 'findOne').mockResolvedValue({
+      _id: userId,
+      passwordHash,
+      must_change_password: true,
+    } as never);
+
+    const token = jwt.sign(
+      { userId: userId.toString(), tenant_id: 'tenant-a', role: 'staff', must_change_password: true },
+      env.JWT_ACCESS_SECRET,
+      { algorithm: 'HS256', expiresIn: '15m' },
+    );
+
+    const response = await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`)
+      .send({ currentPassword: 'WrongPassword!', newPassword: 'NewPassword123!' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('UNAUTHORIZED');
+  });
+
+  it('POST /api/v1/auth/change-password clears must_change_password, revokes old refresh tokens, and issues new cookies', async () => {
+    const userId = new Types.ObjectId();
+    const tenantId = new Types.ObjectId();
+    const passwordHash = await bcrypt.hash('OldPassword123!', 10);
+    const saveMock = vi.fn().mockResolvedValue(undefined);
+    const userDoc = {
+      _id: userId,
+      tenant_id: tenantId,
+      role: 'staff',
+      passwordHash,
+      must_change_password: true,
+      save: saveMock,
+    };
+    vi.spyOn(UserModel, 'findOne').mockResolvedValue(userDoc as never);
+    const updateManySpy = vi
+      .spyOn(RefreshTokenModel, 'updateMany')
+      .mockResolvedValue({ acknowledged: true } as never);
+    vi.spyOn(RefreshTokenModel, 'create').mockResolvedValue([] as never);
+
+    const token = jwt.sign(
+      { userId: userId.toString(), tenant_id: tenantId.toString(), role: 'staff', must_change_password: true },
+      env.JWT_ACCESS_SECRET,
+      { algorithm: 'HS256', expiresIn: '15m' },
+    );
+
+    const response = await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`)
+      .send({ currentPassword: 'OldPassword123!', newPassword: 'NewPassword123!' });
+
+    expect(response.status).toBe(200);
+    expect(userDoc.must_change_password).toBe(false);
+    expect(saveMock).toHaveBeenCalledTimes(1);
+    expect(updateManySpy).toHaveBeenCalledWith(
+      { userId, revokedAt: { $exists: false } },
+      expect.objectContaining({ $set: expect.objectContaining({ revokedAt: expect.any(Date) }) }),
+    );
+    const cookies = response.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((c) => c.startsWith(`${ACCESS_TOKEN_COOKIE}=`))).toBe(true);
+    expect(cookies.some((c) => c.startsWith(`${REFRESH_TOKEN_COOKIE}=`))).toBe(true);
+  });
+
+  it('old refresh token is rejected on POST /api/v1/auth/refresh after change-password', async () => {
+    const userId = new Types.ObjectId();
+    const tenantId = new Types.ObjectId();
+    const oldRefreshJwt = signRefreshJwt({
+      userId: userId.toString(),
+      tenant_id: tenantId.toString(),
+      role: 'staff',
+    });
+
+    vi.spyOn(RefreshTokenModel, 'findOne').mockResolvedValue({
+      _id: new Types.ObjectId(),
+      userId,
+      tenant_id: tenantId,
+      revokedAt: new Date(),
+    } as never);
+    vi.spyOn(RefreshTokenModel, 'updateMany').mockResolvedValue({
+      acknowledged: true,
+    } as never);
+
+    const response = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${REFRESH_TOKEN_COOKIE}=${oldRefreshJwt}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('UNAUTHORIZED');
+  });
 });

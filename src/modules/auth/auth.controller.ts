@@ -8,7 +8,11 @@ import {
 import { CatchError } from '../../utils/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as AuthService from './auth.service.js';
-import { loginSchema, signupSchema } from './auth.validation.js';
+import {
+  changePasswordSchema,
+  loginSchema,
+  signupSchema,
+} from './auth.validation.js';
 
 export const signup = async (
   req: Request,
@@ -83,6 +87,26 @@ export const logout = async (
     clearAuthCookies(res);
 
     return sendSuccess(res, { message: 'Logged out' });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+export const changePassword = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const input = changePasswordSchema.parse(req.body);
+    const tokens = await AuthService.changePassword(req.user!.userId, input);
+    setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Password changed successfully',
+    });
   }
   catch (err: unknown)
   {

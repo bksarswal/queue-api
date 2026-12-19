@@ -10,7 +10,7 @@ import * as BusinessService from '../business/business.service.js';
 import * as ServiceService from '../service/service.service.js';
 import { RefreshTokenModel, UserModel } from './auth.model.js';
 import type { UserRole } from './auth.types.js';
-import type { LoginInput, SignupInput } from './auth.validation.js';
+import type { ChangePasswordInput, LoginInput, SignupInput } from './auth.validation.js';
 
 interface AuthTokens {
   accessToken: string;
@@ -30,6 +30,7 @@ const signAccessToken = (payload: {
   userId: string;
   tenant_id: string;
   role: UserRole;
+  must_change_password?: boolean;
 }): string => {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
     algorithm: 'HS256',
@@ -181,6 +182,7 @@ export const login = async (input: LoginInput) => {
       userId: user._id.toString(),
       tenant_id: user.tenant_id.toString(),
       role: user.role,
+      must_change_password: user.must_change_password === true,
     };
     const accessToken = signAccessToken(tokenPayload);
     const refreshToken = signRefreshToken(tokenPayload);
@@ -201,6 +203,7 @@ export const login = async (input: LoginInput) => {
         email: user.email,
         role: user.role,
         tenant_id: user.tenant_id.toString(),
+        must_change_password: user.must_change_password === true,
       },
       tokens: { accessToken, refreshToken } satisfies AuthTokens,
     };
@@ -284,4 +287,95 @@ export const logout = async (refreshToken?: string): Promise<void> => {
       { tokenHash: hashToken(refreshToken), revokedAt: { $exists: false } },
       { $set: { revokedAt: new Date() } },
     );
+};
+
+/**
+ * Changes the authenticated user's password, clears must_change_password,
+ * revokes all existing refresh tokens, and issues a fresh session.
+ */
+export const changePassword = async (
+  userId: string,
+  input: ChangePasswordInput,
+): Promise<AuthTokens> => {
+  const user = await UserModel.findOne({ _id: userId });
+  if (!user) {
+    throw TryError('User not found', 404, 'NOT_FOUND');
+  }
+
+  const isMatch = await bcrypt.compare(input.currentPassword, user.passwordHash);
+  if (!isMatch) {
+    throw TryError('Current password is incorrect', 401, 'UNAUTHORIZED');
+  }
+
+  user.passwordHash = await bcrypt.hash(input.newPassword, env.BCRYPT_SALT_ROUNDS);
+  user.must_change_password = false;
+  await user.save();
+
+  await RefreshTokenModel.updateMany(
+    { userId: user._id, revokedAt: { $exists: false } },
+    { $set: { revokedAt: new Date() } },
+  );
+
+  const tokenPayload = {
+    userId: user._id.toString(),
+    tenant_id: user.tenant_id.toString(),
+    role: user.role,
+    must_change_password: false,
+  };
+  const accessToken = signAccessToken(tokenPayload);
+  const refreshToken = signRefreshToken(tokenPayload);
+
+  await RefreshTokenModel.create([
+    {
+      tenant_id: user.tenant_id,
+      userId: user._id,
+      tokenHash: hashToken(refreshToken),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+  ]);
+
+  return { accessToken, refreshToken };
+};
+
+/**
+ * Creates a staff User account with a generated 12-char temporary password
+ * and must_change_password = true.
+ */
+export const createStaffUser = async (
+  input: { tenantId: string; name: string; email: string },
+  session?: mongoose.ClientSession,
+) => {
+  const existing = await UserModel.findOne({ email: input.email });
+  if (existing) {
+    throw TryError('Email is already registered', 409, 'CONFLICT');
+  }
+
+  const tempPassword = crypto.randomBytes(9).toString('base64url');
+  const passwordHash = await bcrypt.hash(tempPassword, env.BCRYPT_SALT_ROUNDS);
+
+  const [user] = await UserModel.create(
+    [
+      {
+        tenant_id: input.tenantId,
+        name: input.name,
+        email: input.email,
+        passwordHash,
+        role: 'staff',
+        must_change_password: true,
+      },
+    ],
+    session ? { session } : undefined,
+  );
+
+  return {
+    user: {
+      id: user!._id.toString(),
+      name: user!.name,
+      email: user!.email,
+      role: user!.role,
+      tenant_id: input.tenantId,
+      must_change_password: true,
+    },
+    tempPassword,
+  };
 };

@@ -11,6 +11,15 @@ export const staffParamsSchema = z.object({
   staffId: z.string().trim().min(1),
 });
 
+export const staffLoginParamsSchema = z.object({
+  branchId: z.string().trim().min(1),
+  staffId: z.string().trim().min(1),
+});
+
+export const createStaffLoginSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+});
+
 export const listStaffQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

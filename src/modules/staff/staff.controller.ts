@@ -4,8 +4,10 @@ import { sendSuccess } from '../../utils/response.js';
 import * as StaffService from './staff.service.js';
 import {
   branchParamsSchema,
+  createStaffLoginSchema,
   createStaffSchema,
   listStaffQuerySchema,
+  staffLoginParamsSchema,
   staffParamsSchema,
   updateStaffSchema,
 } from './staff.validation.js';
@@ -83,6 +85,35 @@ export const update = async (
       statusCode: 200,
       message: 'Staff updated',
       data: { staff },
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Provisions a login account with a one-time temp password for a staff member.
+ */
+export const createLogin = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { branchId, staffId } = staffLoginParamsSchema.parse(req.params);
+    const { email } = createStaffLoginSchema.parse(req.body);
+    const result = await StaffService.createLogin(
+      req.tenantId!,
+      branchId,
+      staffId,
+      email,
+    );
+
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Staff login created',
+      data: result,
     });
   }
   catch (err: unknown)

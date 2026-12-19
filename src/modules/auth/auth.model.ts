@@ -8,6 +8,7 @@ export interface UserDocument extends Document {
   email: string;
   passwordHash: string;
   role: UserRole;
+  must_change_password: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +33,11 @@ const userSchema = new Schema<UserDocument>(
     role: {
       type: String,
       enum: ['customer', 'staff', 'owner', 'admin'],
+      required: true,
+    },
+    must_change_password: {
+      type: Boolean,
+      default: false,
       required: true,
     },
   },

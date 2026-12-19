@@ -1,13 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { StaffModel } from '../src/modules/staff/staff.model.js';
+import { TokenModel } from '../src/modules/token/token.model.js';
 import {
   computeActiveStaffCount,
   computeFastestAvailableStaff,
   computeRemainingMins,
   computeWaitIntelligence,
+  getBranchWaitIntelligence,
 } from '../src/modules/token/token.wait.service.js';
 
 describe('Token Wait-Time Service', () => {
   const now = new Date('2026-12-19T10:00:00.000Z');
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('returns estimated_wait_mins = null, recommended_arrival_time = null, and queue_status unavailable when 0 staff are active', () => {
     const result = computeWaitIntelligence({
@@ -109,5 +116,31 @@ describe('Token Wait-Time Service', () => {
         { id: 's3', name: 'Neha', status: 'busy' },
       ]),
     ).toEqual({ id: 's2', name: 'Asha' });
+  });
+
+  it('wrapper queries only tokens with the given tenant_id and branch_id', async () => {
+    const staffFindSpy = vi.spyOn(StaffModel, 'find').mockResolvedValue([
+      { _id: 's1', name: 'Asha', status: 'available' },
+    ] as never);
+
+    const sortMock = vi.fn().mockResolvedValue([]);
+    const populateMock = vi.fn().mockReturnValue({ sort: sortMock });
+    const tokenFindSpy = vi
+      .spyOn(TokenModel, 'find')
+      .mockReturnValue({ populate: populateMock } as never);
+
+    const result = await getBranchWaitIntelligence('tenant-a', 'branch-1');
+
+    expect(staffFindSpy).toHaveBeenCalledWith({
+      tenant_id: 'tenant-a',
+      branch_id: 'branch-1',
+    });
+    expect(tokenFindSpy).toHaveBeenCalledWith({
+      tenant_id: 'tenant-a',
+      branch_id: 'branch-1',
+      status: { $in: ['in_service', 'waiting'] },
+    });
+    expect(result.queue_status).toBe('open');
+    expect(result.estimated_wait_mins).toBe(0);
   });
 });

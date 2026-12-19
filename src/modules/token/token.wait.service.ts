@@ -1,4 +1,7 @@
+import { scopeToTenant } from '../auth/tenant.middleware.js';
+import { StaffModel } from '../staff/staff.model.js';
 import type { StaffStatus } from '../staff/staff.interface.js';
+import { TokenModel } from './token.model.js';
 
 export interface WaitStaffInput {
   id: string;
@@ -128,4 +131,64 @@ export const computeWaitIntelligence = ({
     fastest_available_staff: fastestAvailableStaff,
     recommended_arrival_time: recommendedArrivalTime,
   };
+};
+
+/**
+ * Fetches tenant-scoped staff and active tokens for a branch and computes wait intelligence.
+ */
+export const getBranchWaitIntelligence = async (
+  tenantId: string,
+  branchId: string,
+  targetTokenId?: string,
+): Promise<WaitIntelligenceResult> => {
+  const [staffDocs, tokenDocs] = await Promise.all([
+    StaffModel.find(scopeToTenant(tenantId, { branch_id: branchId })),
+    TokenModel.find(
+      scopeToTenant(tenantId, {
+        branch_id: branchId,
+        status: { $in: ['in_service', 'waiting'] as ('in_service' | 'waiting')[] },
+      }),
+    )
+      .populate('service_id', 'duration_mins')
+      .sort({ createdAt: 1 }),
+  ]);
+
+  const staff: WaitStaffInput[] = staffDocs.map((s) => ({
+    id: s._id.toString(),
+    name: s.name,
+    status: s.status,
+  }));
+
+  const inServiceTokens: WaitInServiceTokenInput[] = [];
+  const waitingTokens: WaitQueueTokenInput[] = [];
+
+  for (const raw of tokenDocs) {
+    const t = raw as unknown as {
+      _id: { toString: () => string };
+      status: string;
+      started_at?: Date;
+      service_id?: { duration_mins?: number };
+    };
+    const durationMins = t.service_id?.duration_mins ?? 0;
+    if (t.status === 'in_service') {
+      inServiceTokens.push({
+        duration_mins: durationMins,
+        started_at: t.started_at,
+      });
+    }
+    else if (t.status === 'waiting')
+    {
+      waitingTokens.push({
+        id: t._id.toString(),
+        duration_mins: durationMins,
+      });
+    }
+  }
+
+  return computeWaitIntelligence({
+    staff,
+    inServiceTokens,
+    waitingTokens,
+    targetTokenId,
+  });
 };

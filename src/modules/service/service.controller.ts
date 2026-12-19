@@ -31,7 +31,9 @@ export const listByBranch = async (
       message: 'Services fetched',
       data: result,
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -53,7 +55,9 @@ export const create = async (
       message: 'Service created',
       data: { service },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -75,7 +79,9 @@ export const update = async (
       message: 'Service updated',
       data: { service },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -96,7 +102,9 @@ export const listPublicByBranch = async (
       message: 'Services fetched',
       data: { services },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };

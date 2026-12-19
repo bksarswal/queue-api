@@ -151,10 +151,14 @@ export const signup = async (input: SignupInput) => {
         servicesCount: services.length,
         tokens: { accessToken, refreshToken } satisfies AuthTokens,
       };
-    } catch (err) {
+    }
+    catch (err)
+    {
       await session.abortTransaction();
       throw err;
-    } finally {
+    }
+    finally
+    {
       await session.endSession();
     }
 };
@@ -215,7 +219,9 @@ export const refresh = async (refreshToken?: string): Promise<AuthTokens> => {
       decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET, {
         algorithms: ['HS256'],
       }) as RefreshJwtPayload;
-    } catch {
+    }
+    catch
+    {
       throw TryError('Invalid or expired refresh token', 401, 'UNAUTHORIZED');
     }
 

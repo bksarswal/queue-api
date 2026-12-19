@@ -29,7 +29,9 @@ export const signup = async (
         servicesCount: result.servicesCount,
       },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -47,7 +49,9 @@ export const login = async (
       message: 'Login successful',
       data: { user: result.user },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -62,7 +66,9 @@ export const refresh = async (
     setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
 
     return sendSuccess(res, { message: 'Token refreshed' });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -77,7 +83,9 @@ export const logout = async (
     clearAuthCookies(res);
 
     return sendSuccess(res, { message: 'Logged out' });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };

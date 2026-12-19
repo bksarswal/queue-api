@@ -31,7 +31,9 @@ export const listByBranch = async (
       message: 'Staff fetched',
       data: result,
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -53,7 +55,9 @@ export const create = async (
       message: 'Staff created',
       data: { staff },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };
@@ -80,7 +84,9 @@ export const update = async (
       message: 'Staff updated',
       data: { staff },
     });
-  } catch (err: unknown) {
+  }
+  catch (err: unknown)
+  {
     return CatchError(err, res);
   }
 };

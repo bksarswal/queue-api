@@ -1,4 +1,6 @@
+import mongoose from 'mongoose';
 import type { AuthUser } from '../auth/auth.types.js';
+import * as AuthService from '../auth/auth.service.js';
 import { scopeToTenant } from '../auth/tenant.middleware.js';
 import * as BranchService from '../branch/branch.service.js';
 import { TryError } from '../../utils/error.js';
@@ -103,4 +105,55 @@ export const update = async (
 
   await staff.save();
   return staff;
+};
+
+/**
+ * Provisions a staff login account with a one-time temporary password.
+ */
+export const createLogin = async (
+  tenantId: string,
+  branchId: string,
+  staffId: string,
+  email: string,
+) => {
+  const branch = await BranchService.findByIdAndTenant(branchId, tenantId);
+  if (!branch) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const staff = await StaffModel.findOne(
+    scopeToTenant(tenantId, { _id: staffId, branch_id: branchId }),
+  );
+  if (!staff) {
+    throw TryError('Staff member not found', 404, 'NOT_FOUND');
+  }
+
+  if (staff.user_id) {
+    throw TryError('Staff member already has a login', 409, 'CONFLICT');
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const result = await AuthService.createStaffUser(
+      { tenantId, name: staff.name, email },
+      session,
+    );
+
+    staff.user_id = new mongoose.Types.ObjectId(result.user.id);
+    await staff.save({ session });
+
+    await session.commitTransaction();
+    return result;
+  }
+  catch (err)
+  {
+    await session.abortTransaction();
+    throw err;
+  }
+  finally
+  {
+    await session.endSession();
+  }
 };

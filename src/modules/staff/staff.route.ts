@@ -32,4 +32,13 @@ StaffRouter.patch(
   StaffController.update,
 );
 
+StaffRouter.post(
+  '/branches/:branchId/staff/:staffId/login',
+  verifyOrigin,
+  authenticate,
+  requireRole('owner'),
+  requireTenant,
+  StaffController.createLogin,
+);
+
 export default StaffRouter;

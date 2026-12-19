@@ -336,3 +336,46 @@ export const changePassword = async (
 
   return { accessToken, refreshToken };
 };
+
+/**
+ * Creates a staff User account with a generated 12-char temporary password
+ * and must_change_password = true.
+ */
+export const createStaffUser = async (
+  input: { tenantId: string; name: string; email: string },
+  session?: mongoose.ClientSession,
+) => {
+  const existing = await UserModel.findOne({ email: input.email });
+  if (existing) {
+    throw TryError('Email is already registered', 409, 'CONFLICT');
+  }
+
+  const tempPassword = crypto.randomBytes(9).toString('base64url');
+  const passwordHash = await bcrypt.hash(tempPassword, env.BCRYPT_SALT_ROUNDS);
+
+  const [user] = await UserModel.create(
+    [
+      {
+        tenant_id: input.tenantId,
+        name: input.name,
+        email: input.email,
+        passwordHash,
+        role: 'staff',
+        must_change_password: true,
+      },
+    ],
+    session ? { session } : undefined,
+  );
+
+  return {
+    user: {
+      id: user!._id.toString(),
+      name: user!.name,
+      email: user!.email,
+      role: user!.role,
+      tenant_id: input.tenantId,
+      must_change_password: true,
+    },
+    tempPassword,
+  };
+};

@@ -30,6 +30,7 @@ const signAccessToken = (payload: {
   userId: string;
   tenant_id: string;
   role: UserRole;
+  must_change_password?: boolean;
 }): string => {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
     algorithm: 'HS256',
@@ -181,6 +182,7 @@ export const login = async (input: LoginInput) => {
       userId: user._id.toString(),
       tenant_id: user.tenant_id.toString(),
       role: user.role,
+      must_change_password: user.must_change_password === true,
     };
     const accessToken = signAccessToken(tokenPayload);
     const refreshToken = signRefreshToken(tokenPayload);
@@ -201,6 +203,7 @@ export const login = async (input: LoginInput) => {
         email: user.email,
         role: user.role,
         tenant_id: user.tenant_id.toString(),
+        must_change_password: user.must_change_password === true,
       },
       tokens: { accessToken, refreshToken } satisfies AuthTokens,
     };

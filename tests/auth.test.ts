@@ -277,4 +277,44 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
     expect(response.status).toBe(403);
     expect(response.body.code).toBe('FORBIDDEN');
   });
+
+  it('protected routes return 403 PASSWORD_CHANGE_REQUIRED while must_change_password is true', async () => {
+    const token = jwt.sign(
+      {
+        userId: 'user-1',
+        tenant_id: 'tenant-a',
+        role: 'staff',
+        must_change_password: true,
+      },
+      env.JWT_ACCESS_SECRET,
+      { algorithm: 'HS256', expiresIn: '15m' },
+    );
+
+    const response = await request(app)
+      .get('/api/v1/branches/branch-1/staff')
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+  });
+
+  it('while must_change_password is true, POST /api/v1/auth/logout still succeeds', async () => {
+    const token = jwt.sign(
+      {
+        userId: 'user-1',
+        tenant_id: 'tenant-a',
+        role: 'staff',
+        must_change_password: true,
+      },
+      env.JWT_ACCESS_SECRET,
+      { algorithm: 'HS256', expiresIn: '15m' },
+    );
+
+    const response = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`);
+
+    expect(response.status).toBe(200);
+  });
 });

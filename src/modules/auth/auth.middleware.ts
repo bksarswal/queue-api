@@ -9,7 +9,13 @@ interface JwtPayload {
   userId?: unknown;
   tenant_id?: unknown;
   role?: unknown;
+  must_change_password?: unknown;
 }
+
+const PASSWORD_CHANGE_ALLOWLIST = new Set([
+  'POST /api/v1/auth/change-password',
+  'POST /api/v1/auth/logout',
+]);
 
 const VALID_ROLES: ReadonlySet<string> = new Set<UserRole>([
   'customer',
@@ -48,13 +54,30 @@ export const authenticate = (
       return;
     }
 
+    const mustChangePassword = decoded.must_change_password === true;
     const user: AuthUser = {
       userId: decoded.userId,
       tenant_id: decoded.tenant_id,
       role: decoded.role as UserRole,
+      must_change_password: mustChangePassword,
     };
 
     req.user = user;
+
+    if (mustChangePassword) {
+      const routeKey = `${req.method.toUpperCase()} ${req.originalUrl.split('?')[0]}`;
+      if (!PASSWORD_CHANGE_ALLOWLIST.has(routeKey)) {
+        next(
+          TryError(
+            'Password change required before accessing this resource',
+            403,
+            'PASSWORD_CHANGE_REQUIRED',
+          ),
+        );
+        return;
+      }
+    }
+
     next();
   }
   catch

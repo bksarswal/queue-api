@@ -45,6 +45,7 @@ describe('Auth, RBAC, CSRF Origin, and Tenant Scoping Middleware', () => {
           userId: 'user-1',
           tenant_id: 'tenant-a',
           role: 'owner',
+          must_change_password: false,
         },
         tenantId: 'tenant-a',
       },

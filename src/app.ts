@@ -6,6 +6,9 @@ import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import HealthRouter from './modules/health/health.route.js';
+import AuthRouter from './modules/auth/auth.route.js';
+import StaffRouter from './modules/staff/staff.route.js';
+import ServiceRouter from './modules/service/service.route.js';
 import DocsRouter from './modules/docs/docs.route.js';
 import { errorHandler, notFoundHandler } from './utils/error.js';
 
@@ -52,7 +55,9 @@ app.use(globalLimiter);
 
 // 6. Routes
 app.use(HealthRouter);
-// Future module routers are mounted in app.ts under /api/v1/<name> (e.g. app.use('/api/v1/auth', AuthRouter))
+app.use('/api/v1/auth', AuthRouter);
+app.use('/api/v1', StaffRouter);
+app.use('/api/v1', ServiceRouter);
 app.use('/api/v1', DocsRouter);
 
 // 7. Not Found handler

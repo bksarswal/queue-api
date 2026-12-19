@@ -1,7 +1,7 @@
 {
-  "name": "api-starter",
+  "name": "queue-api",
   "version": "0.1.0",
-  "description": "Production-ready Express.js, TypeScript & MongoDB API Starter",
+  "description": "QueueOS backend REST API (Express.js, TypeScript & MongoDB)",
   "type": "module",
   "engines": {
     "node": ">=20.0.0",
@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc -p tsconfig.eslint.json --noEmit"
   },
   "keywords": [
     "saas",

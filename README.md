@@ -1,6 +1,6 @@
-# Backend API Starter
+# QueueOS API
 
-Production-ready backend REST API starter template built with Node.js, Express 5, TypeScript, and MongoDB.
+Backend REST API for QueueOS built with Node.js, Express 5, TypeScript, and MongoDB.
 
 ---
 
@@ -16,8 +16,8 @@ Production-ready backend REST API starter template built with Node.js, Express 5
 
 ### 1. Clone & Install
 ```bash
-git clone <repo-url> my-project
-cd my-project/api
+git clone <repo-url> queue-api
+cd queue-api
 npm install
 ```
 
@@ -75,9 +75,8 @@ curl http://localhost:8080/health
 ## Folder Structure
 
 ```text
-api/
+queue-api/
 ├── .github/workflows/  # GitHub Actions CI workflow
-├── docs/               # Project spec and architectural decisions
 ├── src/
 │   ├── config/         # Environment, database, and OpenAPI registries
 │   ├── modules/        # Modular monolith domain features (docs, health, etc.)
@@ -100,12 +99,6 @@ api/
 
 ---
 
-## Architectural Decisions
-
-Detailed architectural and technical decisions are documented in [docs/decisions.md](docs/decisions.md).
-
----
-
 ## Branches and environments
 
 Flow: `feat/*`, `fix/*`, `chore/*` (created from `dev`) -> `dev` -> `staging` -> `main`, always through pull requests (merge commit, no squash).
@@ -115,29 +108,3 @@ Flow: `feat/*`, `fix/*`, `chore/*` (created from `dev`) -> `dev` -> `staging` ->
 | `dev` | Integration | Default branch. Own database, `.env` and secrets |
 | `staging` | UAT | Fake data only. Own database, `.env` and secrets |
 | `main` | Production | Tag every release. Own database, `.env` and secrets |
-
-One-time GitHub setup for a new repository (needs the GitHub CLI `gh`, logged in as the repo admin):
-
-```
-bash scripts/setup-github.sh <owner>/<repo>
-```
-
-It creates `dev` and `staging` from `main`, makes `dev` the default branch, allows only merge commits, deletes merged feature branches, and protects `dev`, `staging` and `main` (pull request and passing CI required). Create the repository as **private**. Branch protection on private repositories needs a paid GitHub plan; on the free plan the script prints a warning and the rules stay a team discipline.
-
----
-
-## Starting a new project with this template
-
-1. On GitHub click **Use this template** to create the new repository, then clone it. Create the matching repository from the sibling template too (the api and web templates are used together; keep the project name and the branch names the same in both).
-2. Copy `.env.example` to `.env` and fill in real values. Never commit `.env`.
-3. Rename the project: the `name` in `package.json` and the title in this README.
-4. Run `npm ci`.
-5. Fill in Part B of `docs/master-prompt.md` (project vision, stack, principles, roadmap). Use the same sprint numbers and module names as the sibling repo's `docs/master-prompt.md`.
-6. Paste Part C of `docs/master-prompt.md` as the first message to Antigravity, opened in this repo.
-7. After the first module is built, run these in this repo; each must print nothing:
-   ```bash
-   git grep -n -E "\} (catch|else|finally)" -- src
-   git grep -n -E " +$" -- src
-   git grep -n "index.js'" -- src
-   ```
-   Then compare the new module with the existing ones by eye. If it looks different, tell Antigravity: "Re-read the Code Style section of AGENTS.md and make this module look exactly like the existing ones."

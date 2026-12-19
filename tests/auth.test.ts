@@ -136,6 +136,7 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
+    expect(response.body.data.user.must_change_password).toBe(false);
     const cookies = response.headers['set-cookie'] as unknown as string[];
     expect(cookies.some((c) => c.startsWith(`${ACCESS_TOKEN_COOKIE}=`))).toBe(true);
     expect(cookies.some((c) => c.startsWith(`${REFRESH_TOKEN_COOKIE}=`))).toBe(true);

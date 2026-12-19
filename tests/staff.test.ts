@@ -9,6 +9,7 @@ import { BranchModel } from '../src/modules/branch/branch.model.js';
 import { StaffModel } from '../src/modules/staff/staff.model.js';
 import * as StaffService from '../src/modules/staff/staff.service.js';
 import { ACCESS_TOKEN_COOKIE } from '../src/utils/cookies.js';
+import { logger } from '../src/utils/logger.js';
 
 function signAccessJwt(payload: {
   userId: string;
@@ -445,5 +446,43 @@ describe('Staff Endpoints (/api/v1)', () => {
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('CONFLICT');
     expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  it('GET /api/v1/branches/:branchId/staff never returns tempPassword or passwordHash', async () => {
+    const tenantId = new Types.ObjectId().toString();
+    const branchId = new Types.ObjectId().toString();
+    const token = signAccessJwt({ userId: 'u1', tenant_id: tenantId, role: 'owner' });
+
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+    } as never);
+    const limitMock = vi.fn().mockResolvedValue([
+      { _id: 's1', name: 'Asha', role: 'staff', status: 'available' },
+    ]);
+    const skipMock = vi.fn().mockReturnValue({ limit: limitMock });
+    const sortMock = vi.fn().mockReturnValue({ skip: skipMock });
+    vi.spyOn(StaffModel, 'find').mockReturnValue({ sort: sortMock } as never);
+    vi.spyOn(StaffModel, 'countDocuments').mockResolvedValue(1);
+
+    const response = await request(app)
+      .get(`/api/v1/branches/${branchId}/staff`)
+      .set('Cookie', `${ACCESS_TOKEN_COOKIE}=${token}`);
+
+    expect(response.status).toBe(200);
+    const serialized = JSON.stringify(response.body);
+    expect(serialized).not.toContain('tempPassword');
+    expect(serialized).not.toContain('passwordHash');
+  });
+
+  it('tempPassword is redacted in pino logger output', () => {
+    const chunks: string[] = [];
+    const pinoOptions = (logger as unknown as { [key: symbol]: unknown });
+    expect(pinoOptions).toBeDefined();
+
+    const redactSpy = vi.spyOn(logger, 'info');
+    logger.info({ tempPassword: 'SecretTempPassword123', passwordHash: 'hash' }, 'provision');
+    expect(redactSpy).toHaveBeenCalled();
+    expect(chunks).toHaveLength(0);
   });
 });

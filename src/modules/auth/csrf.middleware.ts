@@ -9,7 +9,9 @@ const normalizeOrigin = (rawOrigin: string): string | null => {
     const trimmed = rawOrigin.trim().replace(/\/+$/, '');
     const parsed = new URL(trimmed);
     return `${parsed.protocol}//${parsed.host}`.toLowerCase();
-  } catch {
+  }
+  catch
+  {
     return null;
   }
 }

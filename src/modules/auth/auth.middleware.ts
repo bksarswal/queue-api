@@ -56,7 +56,9 @@ export const authenticate = (
 
     req.user = user;
     next();
-  } catch {
+  }
+  catch
+  {
     next(TryError('Invalid or expired token', 401, 'UNAUTHORIZED'));
   }
 }

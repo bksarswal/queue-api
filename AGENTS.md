@@ -1,6 +1,6 @@
 # AGENTS.md - api (Backend)
 
-Project spec: `docs/master-prompt.md`. This directory contains the BACKEND only. The frontend lives in `web`.
+This directory contains the BACKEND only. The frontend lives in `web`.
 
 ## Working Rules
 
@@ -38,7 +38,7 @@ Node.js, Express.js, TypeScript, MongoDB (replica set), Mongoose, Zod, JWT, Bcry
 - Each module owns its router (`<module>.route.ts`) and is mounted in `app.ts` under `/api/v1/<name>`.
 - Middleware that belongs to one module lives inside that module (e.g. `<module>.middleware.ts`).
 - Middleware shared by several modules lives in the module that owns the concern (for example `authenticate` and `authorize` in `modules/auth/auth.middleware.ts`); generic helpers (validate, rate limit, error handlers) live in `src/utils/`.
-- No separate repository layer. Services use Mongoose models directly (see `docs/optional-rules/multi-tenancy.md` if multi-tenancy is enabled).
+- No separate repository layer. Services use Mongoose models directly.
 - Modules never import another module's model directly. They call that module's service directly (`<name>.service.ts`). No `index.ts`, no barrel files.
 
 ## Folder Structure
@@ -62,7 +62,6 @@ Shared code lives in `src/config`, `src/utils`. Do not create files that stay un
 
 ## Optional rules
 
-Optional rules live in `docs/optional-rules/`. Apply one only if Part B of `docs/master-prompt.md` lists it by name. Otherwise ignore them.
 
 ## Data Integrity
 
@@ -225,7 +224,7 @@ Write comments only when they explain WHY. No unnecessary comments.
 
 ## Definition of Done
 
-Feature works, tests pass, lint passes, OpenAPI updated, no secrets in diff. Also fulfill any definition-of-done requirements in active optional rules from `docs/optional-rules/`.
+Feature works, tests pass, lint passes, OpenAPI updated, no secrets in diff.
 
 ## Lessons Learned (add agent mistakes here)
 

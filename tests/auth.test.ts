@@ -414,4 +414,29 @@ describe('Auth Endpoints (/api/v1/auth)', () => {
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('UNAUTHORIZED');
   });
+
+  it('POST /api/v1/auth/login returns must_change_password: true for newly provisioned staff', async () => {
+    const userId = new Types.ObjectId();
+    const tenantId = new Types.ObjectId();
+    const passwordHash = await bcrypt.hash('TempPass123!', 10);
+
+    vi.spyOn(UserModel, 'findOne').mockResolvedValue({
+      _id: userId,
+      tenant_id: tenantId,
+      name: 'Asha',
+      email: 'asha@salon.com',
+      passwordHash,
+      role: 'staff',
+      must_change_password: true,
+    } as never);
+    vi.spyOn(RefreshTokenModel, 'create').mockResolvedValue([] as never);
+
+    const response = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Origin', env.CLIENT_URL)
+      .send({ email: 'asha@salon.com', password: 'TempPass123!' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.user.must_change_password).toBe(true);
+  });
 });

@@ -6,5 +6,5 @@
 - [ ] Branch was created from `dev`
 - [ ] typecheck, lint, test and build pass
 - [ ] No secrets or `.env` files in the diff
-- [ ] Decisions are recorded in `docs/decisions.md` (Project decisions)
+- [ ] Decisions are recorded as ADRs in the docs repo
 - [ ] API and web branch names match, and API types are regenerated if the contract changed

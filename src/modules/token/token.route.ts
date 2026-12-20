@@ -8,4 +8,9 @@ TokenRouter.get(
   TokenController.getPublicLiveQueue,
 );
 
+TokenRouter.post(
+  '/public/branches/:branchId/queue/join',
+  TokenController.joinQueue,
+);
+
 export default TokenRouter;

@@ -129,3 +129,28 @@ export const getBranchCurrentQueue = async (
     return CatchError(err, res);
   }
 };
+
+/**
+ * Staff/Owner endpoint to atomically call the next waiting token.
+ */
+export const callNextToken = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { branchId } = staffBranchParamsSchema.parse(req.params);
+    const tenantId = req.user!.tenant_id;
+    const userId = req.user!.userId;
+    const data = await TokenService.callNextToken(tenantId, branchId, userId);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: data ? 'Next token called' : 'No waiting tokens',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};

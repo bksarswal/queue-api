@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as TokenController from './token.controller.js';
 import { authenticate, requireRole } from '../auth/auth.middleware.js';
 import { requireTenant } from '../auth/tenant.middleware.js';
+import { verifyOrigin } from '../auth/csrf.middleware.js';
 
 const TokenRouter = Router();
 
@@ -33,4 +34,13 @@ TokenRouter.get(
   requireRole('owner', 'staff'),
   requireTenant,
   TokenController.getBranchCurrentQueue,
+);
+
+TokenRouter.post(
+  '/branches/:branchId/queue/call-next',
+  verifyOrigin,
+  authenticate,
+  requireRole('owner', 'staff'),
+  requireTenant,
+  TokenController.callNextToken,
 );

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { BranchModel } from '../branch/branch.model.js';
 import { ServiceModel } from '../service/service.model.js';
+import { StaffModel } from '../staff/staff.model.js';
 import { CustomerModel } from '../customer/customer.model.js';
 import { TokenModel } from './token.model.js';
 import { TokenCounterModel } from './token.counter.model.js';
@@ -374,4 +375,98 @@ export const getBranchCurrentQueue = async (
       started_at: t.started_at ?? null,
     };
   });
+};
+
+export interface StaffTokenResult {
+  token_number: string;
+  status: string;
+  service_name: string;
+  called_at: Date | null;
+  started_at: Date | null;
+  completed_at: Date | null;
+}
+
+export const callNextToken = async (
+  tenantId: string,
+  branchId: string,
+  userId: string,
+): Promise<StaffTokenResult | null> => {
+  const branch = await BranchModel.findOne({
+    _id: branchId,
+    tenant_id: tenantId,
+  });
+  if (!branch) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const staff = await StaffModel.findOne({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    user_id: userId,
+  });
+  if (!staff || staff.status === 'inactive') {
+    throw TryError('Staff member not active', 403, 'FORBIDDEN');
+  }
+  if (staff.status === 'on_break') {
+    throw TryError(
+      'Staff member is on break',
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  const existingActive = await TokenModel.findOne({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    staff_id: staff._id,
+    status: { $in: ['called', 'in_service'] },
+  });
+  if (existingActive) {
+    throw TryError(
+      'Staff member already has an active token',
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  let updated = null;
+  try {
+    updated = await TokenModel.findOneAndUpdate(
+      { tenant_id: tenantId, branch_id: branchId, status: 'waiting' },
+      { $set: { status: 'called', staff_id: staff._id, called_at: new Date() } },
+      { sort: { createdAt: 1 }, new: true },
+    );
+  }
+  catch (err: unknown)
+  {
+    if (
+      isDuplicateKeyError(err) &&
+      hasKeyPattern(err, ['tenant_id', 'branch_id', 'staff_id'])
+    ) {
+      throw TryError(
+        'Staff member already has an active token',
+        409,
+        'INVALID_QUEUE_TRANSITION',
+      );
+    }
+    throw err;
+  }
+
+  if (!updated) {
+    return null;
+  }
+
+  const service = await ServiceModel.findOne({
+    _id: updated.service_id,
+    tenant_id: tenantId,
+  });
+
+  return {
+    token_number: updated.token_number,
+    status: updated.status,
+    service_name: service?.name ?? '',
+    called_at: updated.called_at ?? null,
+    started_at: updated.started_at ?? null,
+    completed_at: updated.completed_at ?? null,
+  };
 };

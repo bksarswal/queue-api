@@ -109,3 +109,238 @@ describe('S2-05 GET /api/v1/branches/:branchId/queue/current', () => {
     expect(res.body.code).toBe('NOT_FOUND');
   });
 });
+
+import { StaffModel } from '../src/modules/staff/staff.model.js';
+import { ServiceModel } from '../src/modules/service/service.model.js';
+
+const staffId1 = new mongoose.Types.ObjectId();
+const staffId2 = new mongoose.Types.ObjectId();
+const staffUserId2 = new mongoose.Types.ObjectId();
+const serviceId1 = new mongoose.Types.ObjectId();
+
+describe('S2-05 POST /api/v1/branches/:branchId/queue/call-next', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('call-next assigns the oldest waiting token and sets staff_id, called_at', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue(null);
+    const calledAt = new Date();
+    const updateSpy = vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-1',
+      status: 'called',
+      service_id: serviceId1,
+      called_at: calledAt,
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ tenant_id: otherTenantId.toString() });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      token_number: 'Q-1',
+      status: 'called',
+      service_name: 'Haircut',
+      called_at: calledAt.toISOString(),
+      started_at: null,
+      completed_at: null,
+    });
+    expect(updateSpy).toHaveBeenCalledWith(
+      { tenant_id: tenantId.toString(), branch_id: branchId.toString(), status: 'waiting' },
+      expect.objectContaining({ $set: expect.objectContaining({ status: 'called', staff_id: staffId1 }) }),
+      { sort: { createdAt: 1 }, new: true },
+    );
+  });
+
+  it('call-next with no waiting tokens returns 200 with data null', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue(null);
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue(null);
+
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toBeNull();
+  });
+
+  it('two concurrent call-next calls: each gets a different token', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne')
+      .mockResolvedValueOnce({ _id: staffId1, status: 'available' } as never)
+      .mockResolvedValueOnce({ _id: staffId2, status: 'available' } as never);
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue(null);
+    vi.spyOn(TokenModel, 'findOneAndUpdate')
+      .mockResolvedValueOnce({
+        token_number: 'Q-1',
+        status: 'called',
+        service_id: serviceId1,
+        called_at: new Date(),
+      } as never)
+      .mockResolvedValueOnce({
+        token_number: 'Q-2',
+        status: 'called',
+        service_id: serviceId1,
+        called_at: new Date(),
+      } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+        .set('Origin', env.CLIENT_URL)
+        .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString())),
+      request(app)
+        .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+        .set('Origin', env.CLIENT_URL)
+        .set('Cookie', signCookie(staffUserId2.toString(), 'staff', tenantId.toString())),
+    ]);
+
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(200);
+    expect(res1.body.data.token_number).not.toBe(res2.body.data.token_number);
+  });
+
+  it('two concurrent call-next by the same staff: one gets a token, the other gets 409', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue(null);
+    vi.spyOn(TokenModel, 'findOneAndUpdate')
+      .mockResolvedValueOnce({
+        token_number: 'Q-1',
+        status: 'called',
+        service_id: serviceId1,
+        called_at: new Date(),
+      } as never)
+      .mockRejectedValueOnce({
+        code: 11000,
+        keyPattern: { tenant_id: 1, branch_id: 1, staff_id: 1 },
+      });
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+        .set('Origin', env.CLIENT_URL)
+        .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString())),
+      request(app)
+        .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+        .set('Origin', env.CLIENT_URL)
+        .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString())),
+    ]);
+
+    expect([res1.status, res2.status].sort((a, b) => a - b)).toEqual([200, 409]);
+  });
+
+  it('call-next returns 409 when staff has an in_service token', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'busy',
+    } as never);
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      status: 'in_service',
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()));
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('INVALID_QUEUE_TRANSITION');
+  });
+
+  it('call-next by on_break staff returns 409', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'on_break',
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()));
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('INVALID_QUEUE_TRANSITION');
+  });
+
+  it('call-next by a user with no Staff record returns 403 FORBIDDEN', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue(null);
+
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(ownerUserId.toString(), 'owner', tenantId.toString()));
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('FORBIDDEN');
+  });
+
+  it('POST without Origin header returns 403 FORBIDDEN (verifyOrigin)', async () => {
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()));
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('FORBIDDEN');
+  });
+});

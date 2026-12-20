@@ -2,7 +2,11 @@ import type { Request, Response } from 'express';
 import { CatchError } from '../../utils/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as TokenWaitService from './token.wait.service.js';
-import { publicBranchParamsSchema } from './token.validation.js';
+import * as TokenService from './token.service.js';
+import {
+  joinQueueBodySchema,
+  publicBranchParamsSchema,
+} from './token.validation.js';
 
 /**
  * Returns public live-queue intelligence and active services for a branch.
@@ -18,6 +22,30 @@ export const getPublicLiveQueue = async (
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Live queue fetched',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Public endpoint for a customer to join a branch queue.
+ */
+export const joinQueue = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { branchId } = publicBranchParamsSchema.parse(req.params);
+    const body = joinQueueBodySchema.parse(req.body);
+    const data = await TokenService.joinQueue(branchId, body);
+
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Joined queue',
       data,
     });
   }

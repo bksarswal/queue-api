@@ -7,7 +7,7 @@ import { CustomerModel } from '../src/modules/customer/customer.model.js';
 import { TokenCounterModel } from '../src/modules/token/token.counter.model.js';
 import { TokenModel } from '../src/modules/token/token.model.js';
 
-const mongoUri = process.env['MONGODB_URI'];
+const mongoUri = process.env['MONGODB_TEST_URI'];
 
 describe('S2-03 concurrent join integration', () => {
   it.skipIf(!mongoUri)(

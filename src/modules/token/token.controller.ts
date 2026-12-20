@@ -6,6 +6,7 @@ import * as TokenService from './token.service.js';
 import {
   joinQueueBodySchema,
   publicBranchParamsSchema,
+  staffBranchParamsSchema,
   tokenIdParamsSchema,
   tokenProofBodySchema,
 } from './token.validation.js';
@@ -96,6 +97,30 @@ export const cancelPublicToken = async (
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Token cancelled',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Staff/Owner endpoint to list active tokens for a branch.
+ */
+export const getBranchCurrentQueue = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { branchId } = staffBranchParamsSchema.parse(req.params);
+    const tenantId = req.user!.tenant_id;
+    const data = await TokenService.getBranchCurrentQueue(tenantId, branchId);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Current queue fetched',
       data,
     });
   }

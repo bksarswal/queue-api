@@ -34,3 +34,7 @@ export const tokenProofBodySchema = z
   });
 
 export type TokenProofBody = z.infer<typeof tokenProofBodySchema>;
+
+export const staffBranchParamsSchema = z.object({
+  branchId: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid branchId'),
+});

@@ -326,3 +326,52 @@ export const cancelPublicToken = async (
     status: 'cancelled',
   };
 };
+
+export interface StaffQueueTokenItem {
+  token_number: string;
+  status: string;
+  service_name: string;
+  staff_id: string | null;
+  called_at: Date | null;
+  started_at: Date | null;
+}
+
+export const getBranchCurrentQueue = async (
+  tenantId: string,
+  branchId: string,
+): Promise<StaffQueueTokenItem[]> => {
+  const branch = await BranchModel.findOne({
+    _id: branchId,
+    tenant_id: tenantId,
+  });
+  if (!branch) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const tokens = await TokenModel.find({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    status: { $in: ['waiting', 'called', 'in_service'] },
+  })
+    .populate('service_id', 'name')
+    .sort({ createdAt: 1 });
+
+  return tokens.map((raw) => {
+    const t = raw as unknown as {
+      token_number: string;
+      status: string;
+      service_id?: { name?: string };
+      staff_id?: { toString: () => string };
+      called_at?: Date;
+      started_at?: Date;
+    };
+    return {
+      token_number: t.token_number,
+      status: t.status,
+      service_name: t.service_id?.name ?? '',
+      staff_id: t.staff_id ? t.staff_id.toString() : null,
+      called_at: t.called_at ?? null,
+      started_at: t.started_at ?? null,
+    };
+  });
+};

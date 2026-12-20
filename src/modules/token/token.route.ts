@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import * as TokenController from './token.controller.js';
+import { authenticate, requireRole } from '../auth/auth.middleware.js';
+import { requireTenant } from '../auth/tenant.middleware.js';
 
 const TokenRouter = Router();
 
@@ -24,3 +26,11 @@ TokenRouter.post(
 );
 
 export default TokenRouter;
+
+TokenRouter.get(
+  '/branches/:branchId/queue/current',
+  authenticate,
+  requireRole('owner', 'staff'),
+  requireTenant,
+  TokenController.getBranchCurrentQueue,
+);

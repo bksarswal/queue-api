@@ -344,3 +344,285 @@ describe('S2-05 POST /api/v1/branches/:branchId/queue/call-next', () => {
     expect(res.body.code).toBe('FORBIDDEN');
   });
 });
+
+const validTokenId = 'b'.repeat(32);
+
+describe('S2-05 PATCH /api/v1/queue/:tokenId/status', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('PATCH called -> in_service sets started_at', async () => {
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId1,
+      status: 'called',
+    } as never);
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+    const startedAt = new Date();
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-1',
+      status: 'in_service',
+      service_id: serviceId1,
+      started_at: startedAt,
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const res = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'in_service' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('in_service');
+    expect(res.body.data.started_at).toBe(startedAt.toISOString());
+  });
+
+  it('PATCH in_service -> completed sets completed_at', async () => {
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId1,
+      status: 'in_service',
+    } as never);
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'busy',
+    } as never);
+    const completedAt = new Date();
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-1',
+      status: 'completed',
+      service_id: serviceId1,
+      completed_at: completedAt,
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const res = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'completed' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('completed');
+    expect(res.body.data.completed_at).toBe(completedAt.toISOString());
+  });
+
+  it('PATCH in_service -> completed works on an inactive branch', async () => {
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId1,
+      status: 'in_service',
+    } as never);
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'inactive',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'busy',
+    } as never);
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-1',
+      status: 'completed',
+      service_id: serviceId1,
+      completed_at: new Date(),
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const res = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'completed' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('completed');
+  });
+
+  it('PATCH called -> no_show before 5 min returns 409 INVALID_QUEUE_TRANSITION; after 5 min returns 200', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValueOnce({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId1,
+      status: 'called',
+      called_at: new Date(Date.now() - 2 * 60 * 1000),
+    } as never);
+
+    const earlyRes = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'no_show' });
+
+    expect(earlyRes.status).toBe(409);
+    expect(earlyRes.body.code).toBe('INVALID_QUEUE_TRANSITION');
+
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValueOnce({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId1,
+      status: 'called',
+      called_at: new Date(Date.now() - 6 * 60 * 1000),
+    } as never);
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValueOnce({
+      token_number: 'Q-1',
+      status: 'no_show',
+      service_id: serviceId1,
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const lateRes = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'no_show' });
+
+    expect(lateRes.status).toBe(200);
+    expect(lateRes.body.data.status).toBe('no_show');
+  });
+
+  it('PATCH any other transition (e.g. waiting -> completed) returns 409', async () => {
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId1,
+      status: 'waiting',
+    } as never);
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue(null);
+
+    const res = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'completed' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('INVALID_QUEUE_TRANSITION');
+  });
+
+  it('staff PATCHes a token assigned to another staff returns 403 FORBIDDEN', async () => {
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId2,
+      status: 'called',
+    } as never);
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+
+    const res = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ status: 'in_service' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('FORBIDDEN');
+  });
+
+  it('owner PATCHes any token in branch returns 200', async () => {
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+      tokenId: validTokenId,
+      tenant_id: tenantId,
+      branch_id: branchId,
+      service_id: serviceId1,
+      staff_id: staffId2,
+      status: 'called',
+    } as never);
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-1',
+      status: 'in_service',
+      service_id: serviceId1,
+      started_at: new Date(),
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const res = await request(app)
+      .patch(`/api/v1/queue/${validTokenId}/status`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(ownerUserId.toString(), 'owner', tenantId.toString()))
+      .send({ status: 'in_service' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('in_service');
+  });
+});

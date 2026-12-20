@@ -7,6 +7,7 @@ import {
   joinQueueBodySchema,
   publicBranchParamsSchema,
   staffBranchParamsSchema,
+  staffTokenStatusBodySchema,
   tokenIdParamsSchema,
   tokenProofBodySchema,
 } from './token.validation.js';
@@ -146,6 +147,36 @@ export const callNextToken = async (
     return sendSuccess(res, {
       statusCode: 200,
       message: data ? 'Next token called' : 'No waiting tokens',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Staff/Owner endpoint to transition a token status (in_service, completed, no_show).
+ */
+export const updateTokenStatus = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { tokenId } = tokenIdParamsSchema.parse(req.params);
+    const { status } = staffTokenStatusBodySchema.parse(req.body);
+    const data = await TokenService.updateTokenStatus(
+      req.user!.tenant_id,
+      tokenId,
+      req.user!.userId,
+      req.user!.role,
+      status,
+    );
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Token status updated',
       data,
     });
   }

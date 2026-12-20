@@ -44,3 +44,12 @@ TokenRouter.post(
   requireTenant,
   TokenController.callNextToken,
 );
+
+TokenRouter.patch(
+  '/queue/:tokenId/status',
+  verifyOrigin,
+  authenticate,
+  requireRole('owner', 'staff'),
+  requireTenant,
+  TokenController.updateTokenStatus,
+);

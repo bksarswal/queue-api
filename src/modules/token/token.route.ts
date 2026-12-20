@@ -13,4 +13,9 @@ TokenRouter.post(
   TokenController.joinQueue,
 );
 
+TokenRouter.post(
+  '/public/queue/:tokenId/status',
+  TokenController.getPublicTokenStatus,
+);
+
 export default TokenRouter;

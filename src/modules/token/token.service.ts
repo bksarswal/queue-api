@@ -7,7 +7,9 @@ import { TokenModel } from './token.model.js';
 import { TokenCounterModel } from './token.counter.model.js';
 import { getBranchWaitIntelligence } from './token.wait.service.js';
 import { TryError } from '../../utils/error.js';
-import type { JoinQueueBody } from './token.validation.js';
+import type { JoinQueueBody, TokenProofBody } from './token.validation.js';
+
+const TOKEN_ID_REGEX = /^[0-9a-fA-F]{32}$/;
 
 const MAX_JOIN_CODE_ATTEMPTS = 5;
 const JOIN_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -208,5 +210,84 @@ export const joinQueue = async (
     estimated_wait_mins: wait.estimated_wait_mins,
     recommended_arrival_time: wait.recommended_arrival_time,
     service_name: service.name,
+  };
+};
+
+export interface PublicTokenStatusResult {
+  token_number: string;
+  status: string;
+  service_name: string;
+  estimated_wait_mins: number | null;
+  customers_ahead: number;
+}
+
+export const verifyTokenAndProof = async (
+  tokenId: string,
+  proof: TokenProofBody,
+) => {
+  if (!TOKEN_ID_REGEX.test(tokenId)) {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  const token = await TokenModel.findOne({ tokenId });
+  if (!token) {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  const branch = await BranchModel.findOne({
+    _id: token.branch_id,
+    tenant_id: token.tenant_id,
+  });
+  if (!branch || branch.status !== 'active') {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  if (proof.join_code) {
+    if (token.join_code.toUpperCase() !== proof.join_code.toUpperCase()) {
+      throw TryError('Token not found', 404, 'NOT_FOUND');
+    }
+  }
+  else if (proof.phone)
+  {
+    const customer = await CustomerModel.findOne({
+      _id: token.customer_id,
+      tenant_id: token.tenant_id,
+    });
+    if (!customer || customer.phone !== proof.phone) {
+      throw TryError('Token not found', 404, 'NOT_FOUND');
+    }
+  }
+  else
+  {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  return token;
+};
+
+export const getPublicTokenStatus = async (
+  tokenId: string,
+  proof: TokenProofBody,
+): Promise<PublicTokenStatusResult> => {
+  const token = await verifyTokenAndProof(tokenId, proof);
+
+  const [service, wait] = await Promise.all([
+    ServiceModel.findOne({
+      _id: token.service_id,
+      tenant_id: token.tenant_id,
+    }),
+    getBranchWaitIntelligence(
+      token.tenant_id.toString(),
+      token.branch_id.toString(),
+      token._id.toString(),
+    ),
+  ]);
+
+  return {
+    token_number: token.token_number,
+    status: token.status,
+    service_name: service?.name ?? '',
+    estimated_wait_mins: wait.estimated_wait_mins,
+    customers_ahead: wait.customers_ahead,
   };
 };

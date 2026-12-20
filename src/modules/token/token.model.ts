@@ -80,6 +80,24 @@ const tokenSchema = new Schema<TokenDocument>(
 
 tokenSchema.index({ tenant_id: 1, branch_id: 1, status: 1, createdAt: 1 });
 tokenSchema.index({ tenant_id: 1, tokenId: 1 });
+tokenSchema.index(
+  { tenant_id: 1, branch_id: 1, customer_id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['waiting', 'called', 'in_service'] },
+    },
+  },
+);
+tokenSchema.index(
+  { branch_id: 1, join_code: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['waiting', 'called', 'in_service'] },
+    },
+  },
+);
 
 export const TokenModel = mongoose.model<TokenDocument>('Token', tokenSchema);
 

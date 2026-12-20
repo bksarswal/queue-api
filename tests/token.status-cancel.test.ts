@@ -192,3 +192,121 @@ describe('S2-04 POST /api/v1/public/queue/:tokenId/status', () => {
     );
   });
 });
+
+describe('S2-04 POST /api/v1/public/queue/:tokenId/cancel', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('cancel moves waiting -> cancelled and returns 200', async () => {
+    mockValidTokenAndBranch();
+    vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-4',
+      status: 'cancelled',
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/public/queue/${validTokenId}/cancel`)
+      .send({ join_code: 'ABC123' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      token_number: 'Q-4',
+      status: 'cancelled',
+    });
+  });
+
+  it('cancel on called, in_service, completed, no_show returns 409 INVALID_QUEUE_TRANSITION', async () => {
+    for (const status of ['called', 'in_service', 'completed', 'no_show']) {
+      vi.restoreAllMocks();
+      vi.spyOn(TokenModel, 'findOne').mockResolvedValue({
+        _id: tokObjId,
+        tokenId: validTokenId,
+        tenant_id: tId,
+        branch_id: bId,
+        service_id: sId,
+        customer_id: cId,
+        token_number: 'Q-4',
+        join_code: 'ABC123',
+        status,
+      } as never);
+      vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+        _id: bId,
+        tenant_id: tId,
+        status: 'active',
+      } as never);
+      vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue(null);
+
+      const res = await request(app)
+        .post(`/api/v1/public/queue/${validTokenId}/cancel`)
+        .send({ join_code: 'ABC123' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('INVALID_QUEUE_TRANSITION');
+    }
+  });
+
+  it('two concurrent cancels: one returns 200, the other returns 409, no double update', async () => {
+    vi.spyOn(TokenModel, 'findOne')
+      .mockResolvedValueOnce({
+        _id: tokObjId,
+        tokenId: validTokenId,
+        tenant_id: tId,
+        branch_id: bId,
+        service_id: sId,
+        customer_id: cId,
+        token_number: 'Q-4',
+        join_code: 'ABC123',
+        status: 'waiting',
+      } as never)
+      .mockResolvedValueOnce({
+        _id: tokObjId,
+        tokenId: validTokenId,
+        tenant_id: tId,
+        branch_id: bId,
+        service_id: sId,
+        customer_id: cId,
+        token_number: 'Q-4',
+        join_code: 'ABC123',
+        status: 'waiting',
+      } as never)
+      .mockResolvedValueOnce({
+        _id: tokObjId,
+        tokenId: validTokenId,
+        tenant_id: tId,
+        branch_id: bId,
+        service_id: sId,
+        customer_id: cId,
+        token_number: 'Q-4',
+        join_code: 'ABC123',
+        status: 'cancelled',
+      } as never);
+
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: bId,
+      tenant_id: tId,
+      status: 'active',
+    } as never);
+
+    const updateSpy = vi
+      .spyOn(TokenModel, 'findOneAndUpdate')
+      .mockResolvedValueOnce({
+        token_number: 'Q-4',
+        status: 'cancelled',
+      } as never)
+      .mockResolvedValueOnce(null);
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/public/queue/${validTokenId}/cancel`)
+        .send({ join_code: 'ABC123' }),
+      request(app)
+        .post(`/api/v1/public/queue/${validTokenId}/cancel`)
+        .send({ join_code: 'ABC123' }),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+  });
+});

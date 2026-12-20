@@ -18,4 +18,9 @@ TokenRouter.post(
   TokenController.getPublicTokenStatus,
 );
 
+TokenRouter.post(
+  '/public/queue/:tokenId/cancel',
+  TokenController.cancelPublicToken,
+);
+
 export default TokenRouter;

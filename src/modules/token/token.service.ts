@@ -291,3 +291,38 @@ export const getPublicTokenStatus = async (
     customers_ahead: wait.customers_ahead,
   };
 };
+
+export interface CancelPublicTokenResult {
+  token_number: string;
+  status: 'cancelled';
+}
+
+export const cancelPublicToken = async (
+  tokenId: string,
+  proof: TokenProofBody,
+): Promise<CancelPublicTokenResult> => {
+  const token = await verifyTokenAndProof(tokenId, proof);
+
+  const updated = await TokenModel.findOneAndUpdate(
+    { tokenId, tenant_id: token.tenant_id, status: 'waiting' },
+    { $set: { status: 'cancelled' } },
+    { new: true },
+  );
+
+  if (!updated) {
+    const latest = await TokenModel.findOne({ tokenId });
+    if (!latest) {
+      throw TryError('Token not found', 404, 'NOT_FOUND');
+    }
+    throw TryError(
+      `Cannot cancel token in status ${latest.status}`,
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  return {
+    token_number: updated.token_number,
+    status: 'cancelled',
+  };
+};

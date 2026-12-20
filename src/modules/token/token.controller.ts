@@ -80,3 +80,27 @@ export const getPublicTokenStatus = async (
     return CatchError(err, res);
   }
 };
+
+/**
+ * Public endpoint to cancel a waiting token using phone or join_code proof.
+ */
+export const cancelPublicToken = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { tokenId } = tokenIdParamsSchema.parse(req.params);
+    const body = tokenProofBodySchema.parse(req.body);
+    const data = await TokenService.cancelPublicToken(tokenId, body);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Token cancelled',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};

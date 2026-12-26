@@ -6,6 +6,8 @@ import * as TokenService from './token.service.js';
 import {
   joinQueueBodySchema,
   publicBranchParamsSchema,
+  tokenIdParamsSchema,
+  tokenProofBodySchema,
 } from './token.validation.js';
 
 /**
@@ -46,6 +48,54 @@ export const joinQueue = async (
     return sendSuccess(res, {
       statusCode: 201,
       message: 'Joined queue',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Public endpoint to fetch a token's status using phone or join_code proof.
+ */
+export const getPublicTokenStatus = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { tokenId } = tokenIdParamsSchema.parse(req.params);
+    const body = tokenProofBodySchema.parse(req.body);
+    const data = await TokenService.getPublicTokenStatus(tokenId, body);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Token status fetched',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Public endpoint to cancel a waiting token using phone or join_code proof.
+ */
+export const cancelPublicToken = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { tokenId } = tokenIdParamsSchema.parse(req.params);
+    const body = tokenProofBodySchema.parse(req.body);
+    const data = await TokenService.cancelPublicToken(tokenId, body);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Token cancelled',
       data,
     });
   }

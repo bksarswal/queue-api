@@ -15,3 +15,22 @@ export const joinQueueBodySchema = z.object({
 });
 
 export type JoinQueueBody = z.infer<typeof joinQueueBodySchema>;
+
+export const tokenIdParamsSchema = z.object({
+  tokenId: z.string().trim().min(1),
+});
+
+export const tokenProofBodySchema = z
+  .object({
+    phone: z
+      .string()
+      .trim()
+      .regex(INDIAN_MOBILE_REGEX, 'Invalid Indian mobile number')
+      .optional(),
+    join_code: z.string().trim().min(1).max(10).optional(),
+  })
+  .refine((data) => Boolean(data.phone || data.join_code), {
+    message: 'Either phone or join_code is required',
+  });
+
+export type TokenProofBody = z.infer<typeof tokenProofBodySchema>;

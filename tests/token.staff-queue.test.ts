@@ -149,8 +149,7 @@ describe('S2-05 POST /api/v1/branches/:branchId/queue/call-next', () => {
     const res = await request(app)
       .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
       .set('Origin', env.CLIENT_URL)
-      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
-      .send({ tenant_id: otherTenantId.toString() });
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()));
 
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
@@ -165,6 +164,42 @@ describe('S2-05 POST /api/v1/branches/:branchId/queue/call-next', () => {
       { tenant_id: tenantId.toString(), branch_id: branchId.toString(), status: 'waiting' },
       expect.objectContaining({ $set: expect.objectContaining({ status: 'called', staff_id: staffId1 }) }),
       { sort: { createdAt: 1 }, new: true },
+    );
+  });
+
+  it('body tenant_id is ignored', async () => {
+    vi.spyOn(BranchModel, 'findOne').mockResolvedValue({
+      _id: branchId,
+      tenant_id: tenantId,
+      status: 'active',
+    } as never);
+    vi.spyOn(StaffModel, 'findOne').mockResolvedValue({
+      _id: staffId1,
+      status: 'available',
+    } as never);
+    vi.spyOn(TokenModel, 'findOne').mockResolvedValue(null);
+    const updateSpy = vi.spyOn(TokenModel, 'findOneAndUpdate').mockResolvedValue({
+      token_number: 'Q-1',
+      status: 'called',
+      service_id: serviceId1,
+      called_at: new Date(),
+    } as never);
+    vi.spyOn(ServiceModel, 'findOne').mockResolvedValue({
+      _id: serviceId1,
+      name: 'Haircut',
+    } as never);
+
+    const res = await request(app)
+      .post(`/api/v1/branches/${branchId.toString()}/queue/call-next`)
+      .set('Origin', env.CLIENT_URL)
+      .set('Cookie', signCookie(staffUserId.toString(), 'staff', tenantId.toString()))
+      .send({ tenant_id: otherTenantId.toString() });
+
+    expect(res.status).toBe(200);
+    expect(updateSpy).toHaveBeenCalledWith(
+      { tenant_id: tenantId.toString(), branch_id: branchId.toString(), status: 'waiting' },
+      expect.anything(),
+      expect.anything(),
     );
   });
 

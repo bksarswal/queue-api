@@ -471,7 +471,6 @@ export const callNextToken = async (
   };
 };
 
-const TOKEN_ID_REGEX = /^[0-9a-fA-F]{32}$/;
 const NO_SHOW_GRACE_MS = 5 * 60 * 1000;
 
 export const updateTokenStatus = async (

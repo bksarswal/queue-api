@@ -44,7 +44,3 @@ export const staffTokenStatusBodySchema = z.object({
 });
 
 export type StaffTokenStatus = z.infer<typeof staffTokenStatusBodySchema>['status'];
-
-export const tokenIdParamsSchema = z.object({
-  tokenId: z.string().trim().min(1),
-});

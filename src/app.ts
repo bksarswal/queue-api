@@ -1,7 +1,7 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import { createRateLimiter } from './shared/middleware/rate-limit.middleware.js';
+import { rateLimit } from 'express-rate-limit';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
@@ -10,6 +10,7 @@ import AuthRouter from './modules/auth/auth.route.js';
 import StaffRouter from './modules/staff/staff.route.js';
 import ServiceRouter from './modules/service/service.route.js';
 import TokenRouter from './modules/token/token.route.js';
+import BranchRouter from './modules/branch/branch.route.js';
 import DocsRouter from './modules/docs/docs.route.js';
 import { errorHandler, notFoundHandler } from './utils/error.js';
 
@@ -38,13 +39,19 @@ app.use(
 );
 
 // 4. JSON body parsing with sensible limit
-app.set('trust proxy', env.TRUST_PROXY);
 app.use(express.json({ limit: '1mb' }));
 
 // 5. Global rate limiter (generous per IP)
-const globalLimiter = createRateLimiter({
+const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 1000,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests, please try again later.',
+    code: 'TOO_MANY_REQUESTS',
+  },
 });
 app.use(globalLimiter);
 
@@ -54,6 +61,7 @@ app.use('/api/v1/auth', AuthRouter);
 app.use('/api/v1', StaffRouter);
 app.use('/api/v1', ServiceRouter);
 app.use('/api/v1', TokenRouter);
+app.use('/api/v1', BranchRouter);
 app.use('/api/v1', DocsRouter);
 
 // 7. Not Found handler

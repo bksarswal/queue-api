@@ -113,7 +113,12 @@ import {
   SuccessResponseSchema as StaffSuccessResponseSchema,
   ErrorResponseSchema as StaffErrorResponseSchema,
 } from '../../config/openapi.js';
-import { updateStaffSchema } from './staff.validation.js';
+import {
+  branchParamsSchema,
+  createStaffSchema,
+  listStaffQuerySchema,
+  updateStaffSchema,
+} from './staff.validation.js';
 
 staffOpenApiRegistry.registerPath({
   method: 'patch',
@@ -151,5 +156,59 @@ staffOpenApiRegistry.registerPath({
       description: 'Staff not found',
       content: { 'application/json': { schema: StaffErrorResponseSchema } },
     },
+  },
+});
+
+staffOpenApiRegistry.registerPath({
+  method: 'get',
+  path: '/api/v1/branches/{branchId}/staff',
+  tags: ['Staff'],
+  security: [{ cookieAuth: [] }],
+  request: {
+    params: branchParamsSchema,
+    query: listStaffQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Staff list fetched',
+      content: {
+        'application/json': {
+          schema: StaffSuccessResponseSchema.extend({
+            data: z.array(z.object({ _id: z.string(), name: z.string(), status: z.string() })),
+          }),
+        },
+      },
+    },
+    400: { description: 'Validation error', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    401: { description: 'Unauthorized', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    403: { description: 'Forbidden', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    404: { description: 'Branch not found', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+  },
+});
+
+staffOpenApiRegistry.registerPath({
+  method: 'post',
+  path: '/api/v1/branches/{branchId}/staff',
+  tags: ['Staff'],
+  security: [{ cookieAuth: [] }],
+  request: {
+    params: branchParamsSchema,
+    body: { content: { 'application/json': { schema: createStaffSchema } } },
+  },
+  responses: {
+    201: {
+      description: 'Staff created',
+      content: {
+        'application/json': {
+          schema: StaffSuccessResponseSchema.extend({
+            data: z.object({ _id: z.string(), name: z.string(), status: z.string() }),
+          }),
+        },
+      },
+    },
+    400: { description: 'Validation error', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    401: { description: 'Unauthorized', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    403: { description: 'Forbidden', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    404: { description: 'Branch not found', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
   },
 });

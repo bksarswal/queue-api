@@ -103,3 +103,39 @@ describe('S2-09 OpenAPI Queue Endpoints', () => {
     ).toBe(false);
   });
 });
+
+describe('S3-00 OpenAPI Staff & Service Endpoints', () => {
+  it('registers all 6 staff and service paths with expected methods, security, and error codes', () => {
+    const doc = getOpenAPIDocument();
+    const paths = doc.paths as Record<string, Record<string, { security?: unknown[]; responses?: Record<string, unknown> }>>;
+
+    const protectedPaths: Array<[string, 'get' | 'post' | 'patch', string[]]> = [
+      ['/api/v1/branches/{branchId}/staff', 'get', ['200', '400', '401', '403', '404']],
+      ['/api/v1/branches/{branchId}/staff', 'post', ['201', '400', '401', '403', '404']],
+      ['/api/v1/branches/{branchId}/services', 'get', ['200', '400', '401', '403', '404']],
+      ['/api/v1/branches/{branchId}/services', 'post', ['201', '400', '401', '403', '404']],
+      ['/api/v1/services/{serviceId}', 'patch', ['200', '400', '401', '403', '404']],
+    ];
+
+    for (const [p, method, codes] of protectedPaths) {
+      const op = paths[p]?.[method];
+      expect(op).toBeDefined();
+      expect(op?.security).toEqual([{ cookieAuth: [] }]);
+      for (const code of codes) {
+        expect(op?.responses).toHaveProperty(code);
+      }
+    }
+
+    const publicOp = paths['/api/v1/public/branches/{branchId}/services']?.['get'];
+    expect(publicOp).toBeDefined();
+    expect(publicOp?.security).toBeUndefined();
+    expect(publicOp?.responses).toHaveProperty('200');
+    expect(publicOp?.responses).toHaveProperty('400');
+    expect(publicOp?.responses).toHaveProperty('404');
+
+    for (const p of Object.keys(paths)) {
+      expect(p).not.toContain('{phone}');
+      expect(p).not.toContain('{join_code}');
+    }
+  });
+});

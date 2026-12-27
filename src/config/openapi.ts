@@ -58,7 +58,7 @@ export function getOpenAPIDocument(): OpenAPIDocument {
   return generator.generateDocument({
     openapi: '3.1.0',
     info: {
-      title: 'API Starter',
+      title: 'QueueOS API',
       version: packageJson.version,
       description: packageJson.description ?? 'API Starter',
     },
@@ -70,3 +70,9 @@ export function getOpenAPIDocument(): OpenAPIDocument {
     ],
   });
 }
+
+openApiRegistry.registerComponent('securitySchemes', 'cookieAuth', {
+  type: 'apiKey',
+  in: 'cookie',
+  name: 'access_token',
+});

@@ -106,3 +106,50 @@ StaffRouter.post(
 );
 
 export default StaffRouter;
+
+import { z } from 'zod';
+import {
+  openApiRegistry as staffOpenApiRegistry,
+  SuccessResponseSchema as StaffSuccessResponseSchema,
+  ErrorResponseSchema as StaffErrorResponseSchema,
+} from '../../config/openapi.js';
+import { updateStaffSchema } from './staff.validation.js';
+
+staffOpenApiRegistry.registerPath({
+  method: 'patch',
+  path: '/api/v1/staff/{staffId}',
+  tags: ['Staff'],
+  security: [{ cookieAuth: [] }],
+  request: {
+    params: z.object({ staffId: z.string() }),
+    body: { content: { 'application/json': { schema: updateStaffSchema } } },
+  },
+  responses: {
+    200: {
+      description: 'Staff updated',
+      content: {
+        'application/json': {
+          schema: StaffSuccessResponseSchema.extend({
+            data: z.object({ _id: z.string() }),
+          }),
+        },
+      },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: StaffErrorResponseSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: StaffErrorResponseSchema } },
+    },
+    403: {
+      description: 'Forbidden',
+      content: { 'application/json': { schema: StaffErrorResponseSchema } },
+    },
+    404: {
+      description: 'Staff not found',
+      content: { 'application/json': { schema: StaffErrorResponseSchema } },
+    },
+  },
+});

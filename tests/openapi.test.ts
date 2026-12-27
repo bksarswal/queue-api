@@ -10,7 +10,7 @@ describe('OpenAPI 3.1 Setup', () => {
     expect(document.openapi).toBe('3.1.0');
     expect(document.info).toEqual(
       expect.objectContaining({
-        title: 'API Starter',
+        title: 'QueueOS API',
         version: expect.any(String),
       }),
     );
@@ -30,10 +30,76 @@ describe('OpenAPI 3.1 Setup', () => {
       expect.objectContaining({
         openapi: '3.1.0',
         info: expect.objectContaining({
-          title: 'API Starter',
+          title: 'QueueOS API',
         }),
       }),
     );
     expect(response.body.paths).toHaveProperty('/health');
+  });
+});
+
+import {
+  joinQueueBodySchema,
+  staffTokenStatusBodySchema,
+} from '../src/modules/token/token.validation.js';
+
+describe('S2-09 OpenAPI Queue Endpoints', () => {
+  it('registers all 8 public and staff queue paths with expected methods, security, and error codes', () => {
+    const doc = getOpenAPIDocument();
+    const paths = doc.paths as Record<string, Record<string, { security?: unknown[]; responses?: Record<string, unknown> }>>;
+
+    expect(doc.components?.securitySchemes).toHaveProperty('cookieAuth');
+
+    const publicPaths: Array<[string, 'get' | 'post', string[]]> = [
+      ['/api/v1/public/branches/{branchId}/live-queue', 'get', ['200', '404', '429']],
+      ['/api/v1/public/branches/{branchId}/queue/join', 'post', ['201', '400', '404', '409', '429']],
+      ['/api/v1/public/queue/{tokenId}/status', 'post', ['200', '400', '404', '429']],
+      ['/api/v1/public/queue/{tokenId}/cancel', 'post', ['200', '400', '404', '409', '429']],
+    ];
+
+    for (const [p, method, codes] of publicPaths) {
+      const op = paths[p]?.[method];
+      expect(op).toBeDefined();
+      expect(op?.security).toBeUndefined();
+      for (const code of codes) {
+        expect(op?.responses).toHaveProperty(code);
+      }
+    }
+
+    const staffPaths: Array<[string, 'get' | 'post' | 'patch', string[]]> = [
+      ['/api/v1/branches/{branchId}/queue/current', 'get', ['200', '401', '403', '404']],
+      ['/api/v1/branches/{branchId}/queue/call-next', 'post', ['200', '401', '403', '404', '409']],
+      ['/api/v1/queue/{tokenId}/status', 'patch', ['200', '400', '401', '403', '404', '409']],
+      ['/api/v1/staff/{staffId}', 'patch', ['200', '400', '401', '403', '404']],
+    ];
+
+    for (const [p, method, codes] of staffPaths) {
+      const op = paths[p]?.[method];
+      expect(op).toBeDefined();
+      expect(op?.security).toEqual([{ cookieAuth: [] }]);
+      for (const code of codes) {
+        expect(op?.responses).toHaveProperty(code);
+      }
+    }
+
+    for (const p of Object.keys(paths)) {
+      expect(p).not.toContain('{phone}');
+      expect(p).not.toContain('{join_code}');
+    }
+  });
+
+  it('request schemas reject invalid phone and invalid status enum', () => {
+    expect(
+      joinQueueBodySchema.safeParse({
+        name: 'Rakesh',
+        phone: '12345',
+        service_id: '507f1f77bcf86cd799439011',
+        dpdp_consent: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      staffTokenStatusBodySchema.safeParse({ status: 'invalid_status' }).success,
+    ).toBe(false);
   });
 });

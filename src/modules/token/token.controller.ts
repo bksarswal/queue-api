@@ -6,6 +6,8 @@ import * as TokenService from './token.service.js';
 import {
   joinQueueBodySchema,
   publicBranchParamsSchema,
+  staffBranchParamsSchema,
+  staffTokenStatusBodySchema,
   tokenIdParamsSchema,
   tokenProofBodySchema,
 } from './token.validation.js';
@@ -96,6 +98,85 @@ export const cancelPublicToken = async (
     return sendSuccess(res, {
       statusCode: 200,
       message: 'Token cancelled',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Staff/Owner endpoint to list active tokens for a branch.
+ */
+export const getBranchCurrentQueue = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { branchId } = staffBranchParamsSchema.parse(req.params);
+    const tenantId = req.user!.tenant_id;
+    const data = await TokenService.getBranchCurrentQueue(tenantId, branchId);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Current queue fetched',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Staff/Owner endpoint to atomically call the next waiting token.
+ */
+export const callNextToken = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { branchId } = staffBranchParamsSchema.parse(req.params);
+    const tenantId = req.user!.tenant_id;
+    const userId = req.user!.userId;
+    const data = await TokenService.callNextToken(tenantId, branchId, userId);
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: data ? 'Next token called' : 'No waiting tokens',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};
+
+/**
+ * Staff/Owner endpoint to transition a token status (in_service, completed, no_show).
+ */
+export const updateTokenStatus = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const { tokenId } = tokenIdParamsSchema.parse(req.params);
+    const { status } = staffTokenStatusBodySchema.parse(req.body);
+    const data = await TokenService.updateTokenStatus(
+      req.user!.tenant_id,
+      tokenId,
+      req.user!.userId,
+      req.user!.role,
+      status,
+    );
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Token status updated',
       data,
     });
   }

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { BranchModel } from '../branch/branch.model.js';
 import { ServiceModel } from '../service/service.model.js';
+import { StaffModel } from '../staff/staff.model.js';
 import { CustomerModel } from '../customer/customer.model.js';
 import { TokenModel } from './token.model.js';
 import { TokenCounterModel } from './token.counter.model.js';
@@ -324,5 +325,251 @@ export const cancelPublicToken = async (
   return {
     token_number: updated.token_number,
     status: 'cancelled',
+  };
+};
+
+export interface StaffQueueTokenItem {
+  token_number: string;
+  status: string;
+  service_name: string;
+  staff_id: string | null;
+  called_at: Date | null;
+  started_at: Date | null;
+}
+
+export const getBranchCurrentQueue = async (
+  tenantId: string,
+  branchId: string,
+): Promise<StaffQueueTokenItem[]> => {
+  const branch = await BranchModel.findOne({
+    _id: branchId,
+    tenant_id: tenantId,
+  });
+  if (!branch) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const tokens = await TokenModel.find({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    status: { $in: ['waiting', 'called', 'in_service'] },
+  })
+    .populate('service_id', 'name')
+    .sort({ createdAt: 1 });
+
+  return tokens.map((raw) => {
+    const t = raw as unknown as {
+      token_number: string;
+      status: string;
+      service_id?: { name?: string };
+      staff_id?: { toString: () => string };
+      called_at?: Date;
+      started_at?: Date;
+    };
+    return {
+      token_number: t.token_number,
+      status: t.status,
+      service_name: t.service_id?.name ?? '',
+      staff_id: t.staff_id ? t.staff_id.toString() : null,
+      called_at: t.called_at ?? null,
+      started_at: t.started_at ?? null,
+    };
+  });
+};
+
+export interface StaffTokenResult {
+  token_number: string;
+  status: string;
+  service_name: string;
+  called_at: Date | null;
+  started_at: Date | null;
+  completed_at: Date | null;
+}
+
+export const callNextToken = async (
+  tenantId: string,
+  branchId: string,
+  userId: string,
+): Promise<StaffTokenResult | null> => {
+  const branch = await BranchModel.findOne({
+    _id: branchId,
+    tenant_id: tenantId,
+  });
+  if (!branch) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const staff = await StaffModel.findOne({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    user_id: userId,
+  });
+  if (!staff || staff.status === 'inactive') {
+    throw TryError('Staff member not active', 403, 'FORBIDDEN');
+  }
+  if (staff.status === 'on_break') {
+    throw TryError(
+      'Staff member is on break',
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  const existingActive = await TokenModel.findOne({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    staff_id: staff._id,
+    status: { $in: ['called', 'in_service'] },
+  });
+  if (existingActive) {
+    throw TryError(
+      'Staff member already has an active token',
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  let updated;
+  try {
+    updated = await TokenModel.findOneAndUpdate(
+      { tenant_id: tenantId, branch_id: branchId, status: 'waiting' },
+      { $set: { status: 'called', staff_id: staff._id, called_at: new Date() } },
+      { sort: { createdAt: 1 }, new: true },
+    );
+  }
+  catch (err: unknown)
+  {
+    if (
+      isDuplicateKeyError(err) &&
+      hasKeyPattern(err, ['tenant_id', 'branch_id', 'staff_id'])
+    ) {
+      throw TryError(
+        'Staff member already has an active token',
+        409,
+        'INVALID_QUEUE_TRANSITION',
+      );
+    }
+    throw err;
+  }
+
+  if (!updated) {
+    return null;
+  }
+
+  const service = await ServiceModel.findOne({
+    _id: updated.service_id,
+    tenant_id: tenantId,
+  });
+
+  return {
+    token_number: updated.token_number,
+    status: updated.status,
+    service_name: service?.name ?? '',
+    called_at: updated.called_at ?? null,
+    started_at: updated.started_at ?? null,
+    completed_at: updated.completed_at ?? null,
+  };
+};
+
+const NO_SHOW_GRACE_MS = 5 * 60 * 1000;
+
+export const updateTokenStatus = async (
+  tenantId: string,
+  tokenId: string,
+  userId: string,
+  role: string,
+  nextStatus: 'in_service' | 'completed' | 'no_show',
+): Promise<StaffTokenResult> => {
+  if (!TOKEN_ID_REGEX.test(tokenId)) {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  const token = await TokenModel.findOne({ tokenId, tenant_id: tenantId });
+  if (!token) {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  const branch = await BranchModel.findOne({
+    _id: token.branch_id,
+    tenant_id: tenantId,
+  });
+  if (!branch) {
+    throw TryError('Token not found', 404, 'NOT_FOUND');
+  }
+
+  if (role === 'staff') {
+    const staff = await StaffModel.findOne({
+      tenant_id: tenantId,
+      branch_id: token.branch_id,
+      user_id: userId,
+    });
+    if (
+      !staff ||
+      !token.staff_id ||
+      token.staff_id.toString() !== staff._id.toString()
+    ) {
+      throw TryError('Forbidden', 403, 'FORBIDDEN');
+    }
+  }
+
+  let expectedFrom: 'called' | 'in_service';
+  const setFields: Record<string, unknown> = { status: nextStatus };
+
+  if (nextStatus === 'in_service') {
+    expectedFrom = 'called';
+    setFields['started_at'] = new Date();
+  }
+  else if (nextStatus === 'completed')
+  {
+    expectedFrom = 'in_service';
+    setFields['completed_at'] = new Date();
+  }
+  else
+  {
+    if (token.status !== 'called') {
+      throw TryError(
+        `Cannot transition token from ${token.status} to no_show`,
+        409,
+        'INVALID_QUEUE_TRANSITION',
+      );
+    }
+    if (
+      !token.called_at ||
+      Date.now() - token.called_at.getTime() < NO_SHOW_GRACE_MS
+    ) {
+      throw TryError(
+        'Cannot mark no_show before 5-minute grace period',
+        409,
+        'INVALID_QUEUE_TRANSITION',
+      );
+    }
+    expectedFrom = 'called';
+  }
+
+  const updated = await TokenModel.findOneAndUpdate(
+    { tokenId, tenant_id: tenantId, status: expectedFrom },
+    { $set: setFields },
+    { new: true },
+  );
+  if (!updated) {
+    throw TryError(
+      `Cannot transition token to ${nextStatus}`,
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  const service = await ServiceModel.findOne({
+    _id: updated.service_id,
+    tenant_id: tenantId,
+  });
+
+  return {
+    token_number: updated.token_number,
+    status: updated.status,
+    service_name: service?.name ?? '',
+    called_at: updated.called_at ?? null,
+    started_at: updated.started_at ?? null,
+    completed_at: updated.completed_at ?? null,
   };
 };

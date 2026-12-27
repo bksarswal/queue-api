@@ -34,3 +34,13 @@ export const tokenProofBodySchema = z
   });
 
 export type TokenProofBody = z.infer<typeof tokenProofBodySchema>;
+
+export const staffBranchParamsSchema = z.object({
+  branchId: z.string().trim().regex(OBJECT_ID_REGEX, 'Invalid branchId'),
+});
+
+export const staffTokenStatusBodySchema = z.object({
+  status: z.enum(['in_service', 'completed', 'no_show']),
+});
+
+export type StaffTokenStatus = z.infer<typeof staffTokenStatusBodySchema>['status'];

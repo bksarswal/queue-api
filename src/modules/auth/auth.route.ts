@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
-import { env } from '../../config/env.js';
+import { createRateLimiter } from '../../shared/middleware/rate-limit.middleware.js';
 import {
   openApiRegistry,
   SuccessResponseSchema,
@@ -12,23 +11,14 @@ import { changePasswordSchema } from './auth.validation.js';
 
 const router = Router();
 
-// Skip rate limiting in test environment so tests do not share limiter state across cases.
-const isTest = env.NODE_ENV === 'test';
-
-const loginLimiter = rateLimit({
+const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 5,
-  skip: () => isTest,
-  standardHeaders: true,
-  legacyHeaders: false,
+  limit: 5,
 });
 
-const signupLimiter = rateLimit({
+const signupLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 3,
-  skip: () => isTest,
-  standardHeaders: true,
-  legacyHeaders: false,
+  limit: 3,
 });
 
 router.post('/signup', verifyOrigin, signupLimiter, AuthController.signup);

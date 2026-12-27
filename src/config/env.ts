@@ -37,6 +37,23 @@ export const envSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+
+  TRUST_PROXY: z
+    .string()
+    .default('false')
+    .transform((val, ctx): false | number => {
+      if (val === 'false') {
+        return false;
+      }
+      if (/^\d+$/.test(val)) {
+        return Number(val);
+      }
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'TRUST_PROXY must be "false" or a non-negative integer',
+      });
+      return z.NEVER;
+    }),
 });
 
 export type Env = z.infer<typeof envSchema>;

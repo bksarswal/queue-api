@@ -142,3 +142,36 @@ export const getTodayStats = async (
     staff_summary: staffSummary,
   };
 };
+
+export interface BranchListItem {
+  _id: unknown;
+  name: string;
+  status: string;
+}
+
+export const listForUser = async (
+  tenantId: string,
+  userId: string,
+  role: string,
+): Promise<BranchListItem[]> => {
+  if (role === 'staff') {
+    const staff = await StaffModel.findOne({
+      tenant_id: tenantId,
+      user_id: userId,
+    });
+    if (!staff) {
+      throw TryError('Staff record not found', 403, 'FORBIDDEN');
+    }
+    const branch = await BranchModel.findOne({
+      _id: staff.branch_id,
+      tenant_id: tenantId,
+      status: 'active',
+    }).select('_id name status');
+    return branch ? [branch] : [];
+  }
+
+  return BranchModel.find({ tenant_id: tenantId, status: 'active' })
+    .select('_id name status')
+    .sort({ createdAt: 1 })
+    .limit(50);
+};

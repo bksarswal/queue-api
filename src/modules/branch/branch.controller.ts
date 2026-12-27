@@ -29,3 +29,29 @@ export const getTodayStats = async (
     return CatchError(err, res);
   }
 };
+
+/**
+ * Owner/Staff endpoint to list active branches accessible to the caller.
+ */
+export const listBranches = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const data = await BranchService.listForUser(
+      req.user!.tenant_id,
+      req.user!.userId,
+      req.user!.role,
+    );
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Branches fetched',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};

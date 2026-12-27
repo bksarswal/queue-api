@@ -13,6 +13,14 @@ import { branchIdParamsSchema } from './branch.validation.js';
 const BranchRouter = Router();
 
 BranchRouter.get(
+  '/branches',
+  authenticate,
+  requireRole('owner', 'staff'),
+  requireTenant,
+  BranchController.listBranches,
+);
+
+BranchRouter.get(
   '/branches/:branchId/stats/today',
   authenticate,
   requireRole('owner'),
@@ -60,3 +68,30 @@ openApiRegistry.registerPath({
 });
 
 export default BranchRouter;
+
+openApiRegistry.registerPath({
+  method: 'get',
+  path: '/api/v1/branches',
+  tags: ['Branches'],
+  security: [{ cookieAuth: [] }],
+  responses: {
+    200: {
+      description: 'Branches fetched',
+      content: {
+        'application/json': {
+          schema: SuccessResponseSchema.extend({
+            data: z.array(
+              z.object({
+                _id: z.string(),
+                name: z.string(),
+                status: z.string(),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    401: { description: 'Unauthorized', content: errorJson },
+    403: { description: 'Forbidden', content: errorJson },
+  },
+});

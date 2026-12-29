@@ -11,6 +11,7 @@ import StaffRouter from './modules/staff/staff.route.js';
 import ServiceRouter from './modules/service/service.route.js';
 import TokenRouter from './modules/token/token.route.js';
 import BranchRouter from './modules/branch/branch.route.js';
+import AppointmentRouter from './modules/appointment/appointment.route.js';
 import DocsRouter from './modules/docs/docs.route.js';
 import { errorHandler, notFoundHandler } from './utils/error.js';
 
@@ -62,6 +63,7 @@ app.use('/api/v1', StaffRouter);
 app.use('/api/v1', ServiceRouter);
 app.use('/api/v1', TokenRouter);
 app.use('/api/v1', BranchRouter);
+app.use('/api/v1', AppointmentRouter);
 app.use('/api/v1', DocsRouter);
 
 // 7. Not Found handler

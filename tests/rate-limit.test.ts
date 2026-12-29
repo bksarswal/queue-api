@@ -157,4 +157,34 @@ describe('S2-08 rate limiting', () => {
     expect(envSchema.parse({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
     expect(envSchema.safeParse({ ...base, TRUST_PROXY: 'true' }).success).toBe(false);
   });
+
+  it('appointment status (150/10min) and cancel (10/10min) use separate buckets per appointmentId', async () => {
+    const statusLimiter = createRateLimiter({
+      windowMs: 600_000,
+      limit: 150,
+      enabled: true,
+      keyGenerator: (req) => String(req.params['appointmentId'] ?? req.ip ?? 'unknown'),
+    });
+    const cancelLimiter = createRateLimiter({
+      windowMs: 600_000,
+      limit: 10,
+      enabled: true,
+      keyGenerator: (req) => String(req.params['appointmentId'] ?? req.ip ?? 'unknown'),
+    });
+
+    const app = express();
+    app.use(express.json());
+    app.post('/public/appointments/:appointmentId/status', statusLimiter, (_req, res) => {
+      res.status(200).json({ success: true });
+    });
+    app.post('/public/appointments/:appointmentId/cancel', cancelLimiter, (_req, res) => {
+      res.status(200).json({ success: true });
+    });
+
+    for (let i = 0; i < 10; i += 1) {
+      expect((await request(app).post('/public/appointments/appt-1/cancel')).status).toBe(200);
+    }
+    expect((await request(app).post('/public/appointments/appt-1/cancel')).status).toBe(429);
+    expect((await request(app).post('/public/appointments/appt-1/status')).status).toBe(200);
+  });
 });

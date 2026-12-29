@@ -86,7 +86,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
       booked_count: 1,
     });
     const appt = await AppointmentModel.create({
-      _id: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: tenantId,
       branch_id: branchId,
       service_id: serviceId,
@@ -97,7 +97,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
     });
 
     const res = await request(app)
-      .post(`/api/v1/public/appointments/${appt._id}/cancel`)
+      .post(`/api/v1/public/appointments/${appt.appointmentId}/cancel`)
       .send({ booking_code: 'ABC123' });
 
     expect(res.status).toBe(200);
@@ -117,7 +117,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
       booked_count: 1,
     });
     const appt = await AppointmentModel.create({
-      _id: 'b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: 'b1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: tenantId,
       branch_id: branchId,
       service_id: serviceId,
@@ -128,7 +128,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
     });
 
     const res = await request(app)
-      .post(`/api/v1/branches/${branchId.toString()}/appointments/${appt._id}/cancel`)
+      .post(`/api/v1/branches/${branchId.toString()}/appointments/${appt.appointmentId}/cancel`)
       .set('Origin', env.CLIENT_URL)
       .set('Cookie', makeOwnerCookie(tenantId));
 
@@ -149,7 +149,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
       booked_count: 2,
     });
     const appt = await AppointmentModel.create({
-      _id: 'c1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: 'c1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: tenantId,
       branch_id: branchId,
       service_id: serviceId,
@@ -160,8 +160,8 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
     });
 
     const [r1, r2] = await Promise.all([
-      request(app).post(`/api/v1/public/appointments/${appt._id}/cancel`).send({ booking_code: 'GHI789' }),
-      request(app).post(`/api/v1/public/appointments/${appt._id}/cancel`).send({ booking_code: 'GHI789' }),
+      request(app).post(`/api/v1/public/appointments/${appt.appointmentId}/cancel`).send({ booking_code: 'GHI789' }),
+      request(app).post(`/api/v1/public/appointments/${appt.appointmentId}/cancel`).send({ booking_code: 'GHI789' }),
     ]);
 
     const statuses = [r1.status, r2.status].sort((a, b) => a - b);
@@ -181,7 +181,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
       booked_count: 1,
     });
     const appt = await AppointmentModel.create({
-      _id: 'd1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: 'd1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: tenantId,
       branch_id: branchId,
       service_id: serviceId,
@@ -192,7 +192,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
     });
 
     const res = await request(app)
-      .post(`/api/v1/branches/${branchId.toString()}/appointments/${appt._id}/no-show`)
+      .post(`/api/v1/branches/${branchId.toString()}/appointments/${appt.appointmentId}/no-show`)
       .set('Origin', env.CLIENT_URL)
       .set('Cookie', makeOwnerCookie(tenantId));
 
@@ -213,7 +213,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
       booked_count: 0,
     });
     const appt = await AppointmentModel.create({
-      _id: 'e1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: 'e1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: tenantId,
       branch_id: branchId,
       service_id: serviceId,
@@ -224,7 +224,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
     });
 
     const res = await request(app)
-      .post(`/api/v1/public/appointments/${appt._id}/cancel`)
+      .post(`/api/v1/public/appointments/${appt.appointmentId}/cancel`)
       .send({ booking_code: 'MNO345' });
 
     expect(res.status).toBe(500);
@@ -235,7 +235,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
   it('owner list isolates by tenant and Asia/Kolkata day boundary', async () => {
     const otherTenant = new mongoose.Types.ObjectId();
     await AppointmentModel.create({
-      _id: 'f1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: 'f1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: tenantId,
       branch_id: branchId,
       service_id: serviceId,
@@ -245,7 +245,7 @@ describe.skipIf(!TEST_URI)('Appointment Manage Integration (real MongoDB)', () =
       booking_code: 'PQR678',
     });
     await AppointmentModel.create({
-      _id: '01b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
+      appointmentId: '01b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4',
       tenant_id: otherTenant,
       branch_id: branchId,
       service_id: serviceId,

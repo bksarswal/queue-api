@@ -398,7 +398,7 @@ async function transitionAppointmentWithCapacityDecrement(
     await session.withTransaction(async () => {
       const updated = await AppointmentModel.findOneAndUpdate(
         {
-          _id: appointmentId,
+          appointmentId,
           tenant_id: tenantId,
           branch_id: branchId,
           status: 'booked',
@@ -443,7 +443,7 @@ export const getPublicAppointmentStatus = async (
   appointmentId: string,
   proof: AppointmentProofBody,
 ) => {
-  const appointment = await AppointmentModel.findById(appointmentId);
+  const appointment = await AppointmentModel.findOne({ appointmentId });
   if (!appointment) {
     throw TryError('Appointment not found', 404, 'NOT_FOUND');
   }
@@ -476,7 +476,7 @@ export const cancelPublicAppointment = async (
   appointmentId: string,
   proof: AppointmentProofBody,
 ) => {
-  const appointment = await AppointmentModel.findById(appointmentId);
+  const appointment = await AppointmentModel.findOne({ appointmentId });
   if (!appointment) {
     throw TryError('Appointment not found', 404, 'NOT_FOUND');
   }
@@ -496,7 +496,7 @@ export const cancelPublicAppointment = async (
   }
 
   return transitionAppointmentWithCapacityDecrement(
-    appointment._id.toString(),
+    appointment.appointmentId,
     appointment.tenant_id.toString(),
     appointment.branch_id.toString(),
     'cancelled',
@@ -530,7 +530,7 @@ export const listBranchAppointments = async (
     branch_id: branchId,
     slot_start: { $gte: startUtc, $lt: endUtc },
   })
-    .select('_id slot_start status service_id customer_id')
+    .select('appointmentId slot_start status service_id customer_id')
     .sort({ slot_start: 1, createdAt: 1 })
     .limit(LIST_APPOINTMENTS_LIMIT);
 
@@ -555,7 +555,7 @@ export const listBranchAppointments = async (
     const customer = customerMap.get(a.customer_id.toString());
     const phoneLast4 = customer?.phone ? customer.phone.slice(-4) : '';
     return {
-      appointmentId: a._id,
+      appointmentId: a.appointmentId,
       slot_start: a.slot_start.toISOString(),
       status: a.status,
       service_name: serviceMap.get(a.service_id.toString()) ?? 'Service',
@@ -575,7 +575,7 @@ export const cancelBranchAppointment = async (
   }
 
   const appointment = await AppointmentModel.findOne({
-    _id: appointmentId,
+    appointmentId,
     tenant_id: tenantId,
     branch_id: branchId,
   }).select('_id');
@@ -603,7 +603,7 @@ export const markAppointmentNoShow = async (
   }
 
   const appointment = await AppointmentModel.findOne({
-    _id: appointmentId,
+    appointmentId,
     tenant_id: tenantId,
     branch_id: branchId,
   }).select('_id status slot_start');

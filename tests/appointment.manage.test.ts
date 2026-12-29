@@ -41,7 +41,7 @@ describe('Appointment Manage Endpoints (mocked)', () => {
   });
 
   it('public status with valid phone returns 200', async () => {
-    vi.mocked(AppointmentModel.findById).mockResolvedValue({
+    vi.mocked(AppointmentModel.findOne).mockResolvedValue({
       _id: APPOINTMENT_ID,
       appointmentId: APPOINTMENT_ID,
       tenant_id: TENANT_ID,
@@ -76,7 +76,7 @@ describe('Appointment Manage Endpoints (mocked)', () => {
   });
 
   it('public status with valid booking_code (case-insensitive) returns 200', async () => {
-    vi.mocked(AppointmentModel.findById).mockResolvedValue({
+    vi.mocked(AppointmentModel.findOne).mockResolvedValue({
       _id: APPOINTMENT_ID,
       appointmentId: APPOINTMENT_ID,
       tenant_id: TENANT_ID,
@@ -103,7 +103,7 @@ describe('Appointment Manage Endpoints (mocked)', () => {
   });
 
   it('public status with wrong proof returns 404 NOT_FOUND', async () => {
-    vi.mocked(AppointmentModel.findById).mockResolvedValue({
+    vi.mocked(AppointmentModel.findOne).mockResolvedValue({
       _id: APPOINTMENT_ID,
       appointmentId: APPOINTMENT_ID,
       tenant_id: TENANT_ID,
@@ -127,7 +127,7 @@ describe('Appointment Manage Endpoints (mocked)', () => {
   });
 
   it('public cancel on non-booked appointment returns 409 APPOINTMENT_NOT_CANCELLABLE', async () => {
-    vi.mocked(AppointmentModel.findById).mockResolvedValue({
+    vi.mocked(AppointmentModel.findOne).mockResolvedValue({
       _id: APPOINTMENT_ID,
       appointmentId: APPOINTMENT_ID,
       tenant_id: TENANT_ID,
@@ -166,7 +166,7 @@ describe('Appointment Manage Endpoints (mocked)', () => {
         sort: vi.fn().mockReturnValue({
           limit: vi.fn().mockResolvedValue([
             {
-              _id: APPOINTMENT_ID,
+              appointmentId: APPOINTMENT_ID,
               slot_start: new Date('2026-12-30T04:30:00.000Z'),
               status: 'booked',
               service_id: SERVICE_ID,

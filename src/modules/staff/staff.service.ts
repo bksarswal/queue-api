@@ -157,3 +157,33 @@ export const createLogin = async (
     await session.endSession();
   }
 };
+
+export interface StaffMeResult {
+  staff_id: string;
+  branch_id: string;
+  status: string;
+}
+
+/**
+ * Returns the caller's Staff record for the current tenant.
+ * Assumption: a user has at most one Staff record per tenant.
+ */
+export const getMe = async (
+  tenantId: string,
+  userId: string,
+): Promise<StaffMeResult> => {
+  const staff = await StaffModel.findOne({
+    tenant_id: tenantId,
+    user_id: userId,
+  }).select('_id branch_id status');
+
+  if (!staff) {
+    throw TryError('Staff record not found', 403, 'FORBIDDEN');
+  }
+
+  return {
+    staff_id: staff._id.toString(),
+    branch_id: staff.branch_id.toString(),
+    status: staff.status,
+  };
+};

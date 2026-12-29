@@ -121,3 +121,28 @@ export const createLogin = async (
     return CatchError(err, res);
   }
 };
+
+/**
+ * Staff endpoint to fetch the caller's own staff_id, branch_id, and status.
+ */
+export const getMe = async (
+  req: Request,
+  res: Response,
+): Promise<Response | void> => {
+  try {
+    const data = await StaffService.getMe(
+      req.user!.tenant_id,
+      req.user!.userId,
+    );
+
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: 'Staff profile fetched',
+      data,
+    });
+  }
+  catch (err: unknown)
+  {
+    return CatchError(err, res);
+  }
+};

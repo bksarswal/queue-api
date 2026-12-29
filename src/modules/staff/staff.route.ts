@@ -15,6 +15,14 @@ import {
 const StaffRouter = Router();
 
 StaffRouter.get(
+  '/staff/me',
+  authenticate,
+  requireRole('staff'),
+  requireTenant,
+  StaffController.getMe,
+);
+
+StaffRouter.get(
   '/branches/:branchId/staff',
   authenticate,
   requireRole('owner', 'staff'),
@@ -210,5 +218,30 @@ staffOpenApiRegistry.registerPath({
     401: { description: 'Unauthorized', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
     403: { description: 'Forbidden', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
     404: { description: 'Branch not found', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+  },
+});
+
+staffOpenApiRegistry.registerPath({
+  method: 'get',
+  path: '/api/v1/staff/me',
+  tags: ['Staff'],
+  security: [{ cookieAuth: [] }],
+  responses: {
+    200: {
+      description: 'Staff profile fetched',
+      content: {
+        'application/json': {
+          schema: StaffSuccessResponseSchema.extend({
+            data: z.object({
+              staff_id: z.string(),
+              branch_id: z.string(),
+              status: z.string(),
+            }),
+          }),
+        },
+      },
+    },
+    401: { description: 'Unauthorized', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
+    403: { description: 'Forbidden', content: { 'application/json': { schema: StaffErrorResponseSchema } } },
   },
 });

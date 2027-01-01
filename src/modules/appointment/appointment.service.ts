@@ -7,10 +7,14 @@ import { CustomerModel } from '../customer/customer.model.js';
 import { TokenModel } from '../token/token.model.js';
 import { TokenCounterModel } from '../token/token.counter.model.js';
 import { getAsiaKolkataDateKey } from '../token/token.service.js';
+import { getAsiaKolkataDayRange } from '../../utils/date.js';
 import { AppointmentModel } from './appointment.model.js';
 import { SlotCapacityModel } from './slot-capacity.model.js';
 import { TryError } from '../../utils/error.js';
-import type { BookAppointmentBody } from './appointment.validation.js';
+import type {
+  AppointmentProofBody,
+  BookAppointmentBody,
+} from './appointment.validation.js';
 
 const BOOKING_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_BOOKING_CODE_ATTEMPTS = 5;
@@ -68,7 +72,7 @@ const upsertCustomer = async (
     $set: { dpdp_consent_at: new Date() },
     $setOnInsert: { tenant_id: tenantId, phone, name },
   };
-  const options = { upsert: true, new: true };
+  const options = { upsert: true, returnDocument: 'after' as const };
 
   try {
     return await CustomerModel.findOneAndUpdate(filter, update, options);
@@ -134,7 +138,7 @@ const ensureSlotAndClaimSeat = async (
       $expr: { $lt: ['$booked_count', '$capacity'] },
     },
     { $inc: { booked_count: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   if (!claimed) {
@@ -305,7 +309,7 @@ export const checkInAppointment = async (
   const counter = await TokenCounterModel.findOneAndUpdate(
     { branch_id: appointment.branch_id, date_key: dateKey },
     { $inc: { seq: 1 } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   );
   const tokenNumber = `Q-${counter?.seq ?? 1}`;
   const tokenId = crypto.randomBytes(16).toString('hex');
@@ -351,4 +355,284 @@ export const checkInAppointment = async (
     token_number: tokenNumber,
     tokenId,
   };
+};
+
+const NO_SHOW_GRACE_MS = 15 * 60 * 1000;
+const LIST_APPOINTMENTS_LIMIT = 200;
+
+async function verifyAppointmentProof(
+  appointment: {
+    tenant_id: mongoose.Types.ObjectId;
+    customer_id: mongoose.Types.ObjectId;
+    booking_code: string;
+  },
+  proof: AppointmentProofBody,
+): Promise<boolean> {
+  if (proof.booking_code) {
+    return (
+      appointment.booking_code.toUpperCase() === proof.booking_code.toUpperCase()
+    );
+  }
+  if (proof.phone) {
+    const customer = await CustomerModel.findOne({
+      _id: appointment.customer_id,
+      tenant_id: appointment.tenant_id,
+    }).select('phone');
+
+    return customer !== null && customer.phone === proof.phone;
+  }
+  return false;
+}
+
+async function transitionAppointmentWithCapacityDecrement(
+  appointmentId: string,
+  tenantId: string,
+  branchId: string,
+  targetStatus: 'cancelled' | 'no_show',
+  conflictCode: string,
+  conflictMessage: string,
+): Promise<{ appointmentId: string; status: 'cancelled' | 'no_show' }> {
+  const session = await mongoose.startSession();
+  try {
+    let result: { appointmentId: string; status: 'cancelled' | 'no_show' } | null = null;
+    await session.withTransaction(async () => {
+      const updated = await AppointmentModel.findOneAndUpdate(
+        {
+          appointmentId,
+          tenant_id: tenantId,
+          branch_id: branchId,
+          status: 'booked',
+        },
+        { $set: { status: targetStatus } },
+        { returnDocument: 'after', session },
+      );
+
+      if (!updated) {
+        throw TryError(conflictMessage, 409, conflictCode);
+      }
+
+      const capResult = await SlotCapacityModel.updateOne(
+        {
+          branch_id: branchId,
+          slot_start: updated.slot_start,
+          booked_count: { $gt: 0 },
+        },
+        { $inc: { booked_count: -1 } },
+        { session },
+      );
+
+      if (capResult.matchedCount === 0) {
+        throw new Error('Slot capacity decrement failed');
+      }
+
+      result = {
+        appointmentId: updated.appointmentId,
+        status: targetStatus,
+      };
+    });
+
+    return result!;
+  }
+  finally
+  {
+    await session.endSession();
+  }
+}
+
+export const getPublicAppointmentStatus = async (
+  appointmentId: string,
+  proof: AppointmentProofBody,
+) => {
+  const appointment = await AppointmentModel.findOne({ appointmentId });
+  if (!appointment) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  const branch = await BranchModel.findOne({
+    _id: appointment.branch_id,
+    tenant_id: appointment.tenant_id,
+    status: 'active',
+  }).select('_id');
+  if (!branch) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  const proofOk = await verifyAppointmentProof(appointment, proof);
+  if (!proofOk) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  const service = await ServiceModel.findById(appointment.service_id).select('name');
+
+  return {
+    appointmentId: appointment.appointmentId,
+    status: appointment.status,
+    slot_start: appointment.slot_start.toISOString(),
+    service_name: service?.name ?? 'Service',
+  };
+};
+
+export const cancelPublicAppointment = async (
+  appointmentId: string,
+  proof: AppointmentProofBody,
+) => {
+  const appointment = await AppointmentModel.findOne({ appointmentId });
+  if (!appointment) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  const branch = await BranchModel.findOne({
+    _id: appointment.branch_id,
+    tenant_id: appointment.tenant_id,
+    status: 'active',
+  }).select('_id');
+  if (!branch) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  const proofOk = await verifyAppointmentProof(appointment, proof);
+  if (!proofOk) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  return transitionAppointmentWithCapacityDecrement(
+    appointment.appointmentId,
+    appointment.tenant_id.toString(),
+    appointment.branch_id.toString(),
+    'cancelled',
+    'APPOINTMENT_NOT_CANCELLABLE',
+    'Only booked appointments can be cancelled',
+  );
+};
+
+export const listBranchAppointments = async (
+  tenantId: string,
+  branchId: string,
+  dateStr: string,
+) => {
+  if (!mongoose.isValidObjectId(branchId)) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const branch = await BranchModel.findOne({
+    _id: branchId,
+    tenant_id: tenantId,
+  }).select('_id');
+  if (!branch) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const refDate = new Date(`${dateStr}T12:00:00.000+05:30`);
+  const { startUtc, endUtc } = getAsiaKolkataDayRange(refDate);
+
+  const appointments = await AppointmentModel.find({
+    tenant_id: tenantId,
+    branch_id: branchId,
+    slot_start: { $gte: startUtc, $lt: endUtc },
+  })
+    .select('appointmentId slot_start status service_id customer_id')
+    .sort({ slot_start: 1, createdAt: 1 })
+    .limit(LIST_APPOINTMENTS_LIMIT);
+
+  if (appointments.length === 0) {
+    return [];
+  }
+
+  const serviceIds = [...new Set(appointments.map((a) => a.service_id.toString()))];
+  const customerIds = [...new Set(appointments.map((a) => a.customer_id.toString()))];
+
+  const [services, customers] = await Promise.all([
+    ServiceModel.find({ _id: { $in: serviceIds } }).select('_id name'),
+    CustomerModel.find({ _id: { $in: customerIds } }).select('_id name phone'),
+  ]);
+
+  const serviceMap = new Map(services.map((s) => [s._id.toString(), s.name]));
+  const customerMap = new Map(
+    customers.map((c) => [c._id.toString(), { name: c.name, phone: c.phone }]),
+  );
+
+  return appointments.map((a) => {
+    const customer = customerMap.get(a.customer_id.toString());
+    const phoneLast4 = customer?.phone ? customer.phone.slice(-4) : '';
+    return {
+      appointmentId: a.appointmentId,
+      slot_start: a.slot_start.toISOString(),
+      status: a.status,
+      service_name: serviceMap.get(a.service_id.toString()) ?? 'Service',
+      customer_name: customer?.name ?? '',
+      phone_last4: phoneLast4,
+    };
+  });
+};
+
+export const cancelBranchAppointment = async (
+  tenantId: string,
+  branchId: string,
+  appointmentId: string,
+) => {
+  if (!mongoose.isValidObjectId(branchId)) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const appointment = await AppointmentModel.findOne({
+    appointmentId,
+    tenant_id: tenantId,
+    branch_id: branchId,
+  }).select('_id');
+  if (!appointment) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  return transitionAppointmentWithCapacityDecrement(
+    appointmentId,
+    tenantId,
+    branchId,
+    'cancelled',
+    'APPOINTMENT_NOT_CANCELLABLE',
+    'Only booked appointments can be cancelled',
+  );
+};
+
+export const markAppointmentNoShow = async (
+  tenantId: string,
+  branchId: string,
+  appointmentId: string,
+) => {
+  if (!mongoose.isValidObjectId(branchId)) {
+    throw TryError('Branch not found', 404, 'NOT_FOUND');
+  }
+
+  const appointment = await AppointmentModel.findOne({
+    appointmentId,
+    tenant_id: tenantId,
+    branch_id: branchId,
+  }).select('_id status slot_start');
+  if (!appointment) {
+    throw TryError('Appointment not found', 404, 'NOT_FOUND');
+  }
+
+  if (appointment.status !== 'booked') {
+    throw TryError(
+      'Only booked appointments can be marked no_show',
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  if (Date.now() < appointment.slot_start.getTime() + NO_SHOW_GRACE_MS) {
+    throw TryError(
+      'No-show can only be marked 15 minutes after slot start',
+      409,
+      'INVALID_QUEUE_TRANSITION',
+    );
+  }
+
+  return transitionAppointmentWithCapacityDecrement(
+    appointmentId,
+    tenantId,
+    branchId,
+    'no_show',
+    'INVALID_QUEUE_TRANSITION',
+    'Only booked appointments can be marked no_show',
+  );
 };

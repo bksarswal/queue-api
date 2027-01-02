@@ -26,7 +26,7 @@ export const createMany = async (
 ): Promise<ServiceDocument[]> => {
   return ServiceModel.create(
     inputs.map((input) => ({ ...input, status: 'active' as const })),
-    session ? { session } : undefined,
+    session ? { session, ordered: true } : undefined,
   );
 };
 
